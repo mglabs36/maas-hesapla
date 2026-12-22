@@ -8,7 +8,8 @@ which xcodegen >/dev/null || brew install xcodegen
 APP=ios/build/Sim/Build/Products/Debug-iphonesimulator/MaasHesapla.app
 cp ios/Build/index.html "$APP/"; mkdir -p "$APP/fonts"; cp app/src/main/assets/fonts/*.woff "$APP/fonts/"; cp app/src/main/assets/logo.png app/web/siri.js "$APP/"
 codesign -f -s - "$APP/PlugIns/VardiyaWidget.appex"; codesign -f -s - "$APP"
-D=$(xcrun simctl list devices available -j | node -e 'const j=JSON.parse(require("fs").readFileSync(0));const k=Object.keys(j.devices).filter(x=>/iOS-27/.test(x)).sort().pop();const l=j.devices[k];const d=l.find(x=>/iPhone.*Pro$/.test(x.name))||l.find(x=>/iPhone/.test(x.name));console.error(k,d.name);console.log(d.udid)')
+xcrun simctl list devices available | grep -E "^--|iPhone" | head -60
+D=$(xcrun simctl list devices available -j | node -e 'const j=JSON.parse(require("fs").readFileSync(0));const v=(k)=>{const m=/iOS-(\d+)-(\d+)$/.exec(k);return m?+m[1]*100+ +m[2]:0};let r=null;for(const k of Object.keys(j.devices).filter(v).sort((a,b)=>v(b)-v(a))){const l=j.devices[k];r=l.find(x=>/^iPhone \d+ Pro$/.test(x.name))||l.find(x=>/^iPhone \d+/.test(x.name));if(r){console.error(k,r.name);break}}console.log(r.udid)')
 xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b >/dev/null
 xcrun simctl status_bar "$D" override --time 20:45 --batteryLevel 90 --cellularBars 4 || true
 xcrun simctl install "$D" "$APP"
