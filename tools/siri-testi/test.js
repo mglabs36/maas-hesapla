@@ -35,6 +35,13 @@ if (!/eklenmemiş/.test(S('yarın vardiyam var mı', { days: {} }, now).t)) { ba
     ['2026-12-20T10:00', [['izinli miyim', /^Evet, bugün izinlisin/], ['kimlerle çalışıyorum', /^Öbür gün gündüz/]]],
   ]) for (const [q, re, ozel] of L) { const r = S(q, W2, new Date(an).getTime()); if (!re.test(r.t) || r.ozel !== !!ozel) { bad++; console.log('HATA:', an, q, '→', r); } }
 }
+// Yapay zekâlı Siri'nin araçları
+{
+  const A = S.arac, TT = [['gunler', { bas: '2026-12-25' }, /25 Aralık Cuma: çalışıyorsun, gündüz vardiyası, 07:00–19:00/], ['gunler', { bas: '2026-12-23', son: '2026-12-24' }, /0 vardiya var.*23 Aralık.*24 Aralık/], ['gunler', { bas: '2026-12-22', ekip: true }, /Seninle aynı vardiyada: Veli Çetin ve Kemal Uzun\. Öteki vardiyalarda: Kemal Ay/],
+    ['gunler', { bas: '2027-03-05' }, /kayıt yok/], ['gunler', { bas: 'bozuk', son: '' }, /22 Aralık/], ['ay', {}, /22 vardiya|21 vardiya/], ['ay', { m: 3, y: 2027 }, /çizelge eklenmemiş/], ['durum', {}, /Kalan yıllık izin 9 gün/], ['maas', {}, /52\.340 lira/], ['maas', { m: 7, y: 2027 }, /hesabı yok/]];
+  for (const [n, p, re] of TT) { const r = A(n, p, V, now); if (!re.test(r.t) || !r.k) { bad++; console.log('HATA araç:', n, p, '→', r); } }
+  if (!/çizelgesi yok/.test(A('durum', {}, { days: {} }, now).t)) { bad++; console.log('HATA: araç boş veri'); }
+}
 // hiçbir soru çökmemeli
 const W = 'yarın bugün cuma haftaya bu ay gece izinli kaç ne zaman kimlerle maaş bayram 31 ocak ayın 5 mi vardiya çıkıyorum sonra yıllık'.split(' '); let x = 7; for (let i = 0; i < 20000; i++) { const n = 1 + (x = (x * 1103515245 + 12345) % 2147483648) % 6; let s = ''; for (let k = 0; k < n; k++) s += ' ' + W[(x = (x * 1103515245 + 12345) % 2147483648) % W.length]; let r; try { r = S(s, V, now); } catch (e) { bad++; console.log('ÇÖKTÜ:', s, e.message); break; } if (!r.t || /undefined|NaN|null/.test(r.t)) { bad++; console.log('BOZUK:', s, '→', r.t); break; } }
 console.log(bad ? `Siri testi BAŞARISIZ (${bad})` : `Siri testi geçti (${T.length} soru + 20000 rastgele)`); process.exit(bad ? 1 : 0);

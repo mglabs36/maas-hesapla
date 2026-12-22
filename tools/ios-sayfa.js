@@ -1,6 +1,6 @@
 // Ad Hoc kurulum sayfası: Safari'de "Yükle"ye basınca iPhone uygulamayı kurar (itms-services)
 const fs = require('fs'); const V = process.env.VERSION, REPO = process.env.GITHUB_REPOSITORY, [own, name] = REPO.split('/');
-const site = `https://${own}.github.io/${name}`, ipa = `https://github.com/${REPO}/releases/download/ios-v${V}/MG-Security-PRO-AdHoc.ipa`;
+const site = `https://${own}.github.io/${name}`, ipa = `https://github.com/${REPO}/releases/download/ios-v${V}/MG-Security-PRO.ipa`;
 fs.mkdirSync('sayfa', { recursive: true }); fs.writeFileSync('sayfa/.nojekyll', '');
 fs.writeFileSync('sayfa/manifest.plist', `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

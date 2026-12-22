@@ -203,4 +203,47 @@ function siriCevap(soru, V, nowMs) {
   }
   return { ...R('Bunu anlayamadım. Örneğin yarın vardiyam var mı, ne zaman izinliyim ya da bu ay maaşım ne kadar diye sorabilirsin.'), yok: true };
 }
-if (typeof module !== 'undefined') module.exports = siriCevap;
+// Yapay zekâlı Siri (iOS 27.3+) için araçlar: Siri tarihi ve isteği kendisi çözer, buradan eksiksiz bilgi alır ve cevabı kendi cümlesiyle kurar.
+// siriArac(ad, p, veri, şimdi) -> { t: Siri'nin yararlanacağı ayrıntılı bilgi, k: söylenecek kısa cevap }
+//   gunler { bas, son, ekip } · ay { y, m } · durum {} · maas { y, m }     (tarihler 'YYYY-AA-GG')
+function siriArac(ad, p, V, nowMs) {
+  const AYB = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], GNB = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  const days = (V && V.days) || {}, defs = (V && V.defs) || {}, team = (V && V.team) || {}, hol = (V && V.hol) || {}, now = new Date(nowMs), p2 = (n) => (n < 10 ? '0' : '') + n;
+  const key = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, D0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), add = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+  const oku = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const def = (c) => defs[c] || { t: c, kind: 'none' }, low = (s) => String(s || '').replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase(), isW = (c) => !!c && def(c).kind === 'shift', liste = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' ve ' + l[l.length - 1] : l[0] || '');
+  const gT = (d) => `${d.getDate()} ${AYB[d.getMonth()]} ${GNB[d.getDay()]}`, vad = (c) => (/^(1\+2|2\+1)$/.test(c) ? '24 saatlik vardiya' : `${low(def(c).t).replace(/ \(.*/, '')} vardiyası`), saat = (c) => (def(c).parts ? '07:00’den ertesi sabah 07:00’ye kadar' : def(c).s ? `${def(c).s}–${def(c).e}` : '');
+  const bugun = `Bugün ${gT(D0)} ${D0.getFullYear()}, saat ${p2(now.getHours())}:${p2(now.getMinutes())}.`, son = (t, k) => ({ t: `${bugun} ${t}`, k: k || t });
+  if (!Object.keys(days).length) { const y = 'MG Security PRO’da kayıtlı nöbet çizelgesi yok. Uygulamada Vardiya sekmesinden eklenebilir.'; return son(y); }
+  const gun = (d, ekip) => {
+    const c = days[key(d)], h = hol[key(d)] ? ` (${hol[key(d)].split(' · ')[0]})` : '', gecti = add(d, 1) <= D0;
+    if (!c) return `${gT(d)}${h}: çizelgede kayıt yok, bu günün vardiyası bilinmiyor.`;
+    let s = `${gT(d)}${h}: ${isW(c) ? `${gecti ? 'çalıştın' : 'çalışıyorsun'}, ${vad(c)}, ${saat(c)}` : `${gecti ? 'çalışmadın' : 'çalışmıyorsun'}, ${def(c).kind === 'off' ? 'izinlisin (OFF)' : low(def(c).t)}`}.`;
+    if (ekip && team[key(d)]) {
+      const T = team[key(d)], ad1 = (x) => `${x[0]}${x[3] ? ` ${x[3]}` : ''}`, ben = T.filter((x) => x[2]).map(ad1);
+      if (isW(c)) s += ben.length ? ` Seninle aynı vardiyada: ${liste(ben)}.` : ' Aynı vardiyada başka kimse yok.';
+      const kal = T.filter((x) => !x[2]), ç = kal.filter((x) => isW(x[1])).map((x) => `${ad1(x)} (${low(def(x[1]).t)})`), b = kal.filter((x) => !isW(x[1])).map((x) => x[0]);
+      if (ç.length) s += ` Öteki vardiyalarda: ${liste(ç)}.`; if (b.length) s += ` Çalışmayanlar: ${liste(b)}.`;
+    }
+    return s;
+  };
+  if (ad === 'gunler') {
+    let a = oku(p.bas) || D0, b = oku(p.son) || a; if (b < a) [a, b] = [b, a]; if (b - a > 62 * 864e5) b = add(a, 62);
+    const L = []; for (let d = a; d <= b; d = add(d, 1)) L.push(gun(d, !!p.ekip && b - a < 8 * 864e5));
+    const w = []; for (let d = a; d <= b; d = add(d, 1)) if (isW(days[key(d)])) w.push(d);
+    if (L.length === 1) return son(L[0], p.ekip ? L[0] : gun(a, false));
+    return son(`Bu aralıkta ${w.length} vardiya var. ${L.join(' ')}`, L.length <= 7 ? L.join(' ') : `Bu aralıkta ${w.length} vardiyan var: ${liste(w.map((d) => `${d.getDate()} ${AYB[d.getMonth()]} ${low(def(days[key(d)]).t).replace(/ \(.*/, '')}`))}.`);
+  }
+  if (ad === 'ay' || ad === 'maas') {
+    const y = +p.y || now.getFullYear(), m = +p.m >= 1 && +p.m <= 12 ? +p.m : now.getMonth() + 1, k = `${y}-${p2(m)}`, A = `${AYB[m - 1]} ${y}`;
+    if (ad === 'maas') { const v = (V.pay || {})[k], f = (V.fm || {})[k]; const tl = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return son(v == null ? `${A} için maaş hesabı yok; o ayın çizelgesi eklenince hesaplanır.` : `${A} için tahmini net maaşın ${tl(v)} lira.${f ? ` Tahmini fazla mesain ${String(f.fm).replace('.', ',')} saat.` : ''} Kesin tutar bordroda yazar; yatacağı gün uygulamada kayıtlı değil.`, v == null ? '' : `${A} için tahmini net maaşın ${tl(v)} lira.`); }
+    const G = [], N = [], O = [], I = [], bos = []; let kal = 0;
+    for (let d = new Date(y, m - 1, 1); d.getMonth() === m - 1; d = add(d, 1)) { const c = days[key(d)], n = d.getDate(); if (!c) { bos.push(n); continue; } if (isW(c)) { if (/2/.test(c)) N.push(n); if (c !== '2') G.push(n); if (d > D0 || (key(d) === key(D0) && def(c).s && +def(c).s.slice(0, 2) * 60 > now.getHours() * 60 + now.getMinutes())) kal++; } else (def(c).kind === 'off' ? O : I).push(`${n}${def(c).kind === 'off' ? '' : ` (${low(def(c).t)})`}`); }
+    if (!G.length && !N.length && !O.length && !I.length) return son(`${A} için çizelge eklenmemiş.`);
+    const f = (V.fm || {})[k], ozet = `${A}: ${G.length + N.length} vardiya, ${G.length} gündüz ve ${N.length} gece. ${O.length} gün OFF${I.length ? `, ${I.length} gün izin ya da rapor` : ''}.`;
+    return son(`${ozet} Bugünden sonra kalan vardiya: ${kal}. Gündüz günleri: ${G.join(', ') || 'yok'}. Gece günleri: ${N.join(', ') || 'yok'}. OFF günleri: ${O.join(', ') || 'yok'}.${I.length ? ` İzin ve rapor günleri: ${I.join(', ')}.` : ''}${bos.length ? ` Kaydı olmayan günler: ${bos.join(', ')}.` : ''} Molalar düşünce çalışma: ${(G.length + N.length) * 11} saat.${f ? ` Tahmini fazla mesai: ${String(f.fm).replace('.', ',')} saat.` : ''}`, ozet);
+  }
+  const g = siriCevap('genel durumum', V, nowMs).t, L = V.leave, e = L && new Date(L.end), H = Object.keys(hol).sort().filter((x) => x >= key(D0)).slice(0, 4).map((x) => { const d = oku(x); return `${hol[x].split(' · ')[0]} ${gT(d)} ${d.getFullYear()}`; });
+  return son(`${g}${L ? ` Kalan yıllık izin ${String(L.left).replace('.', ',')} gün (hak ${L.total}, kullanılan ya da planlanan ${L.used}), ${e.getDate()} ${AYB[e.getMonth()]} ${e.getFullYear()} tarihinde yenilenir.` : ' Yıllık izin hakkı girilmemiş.'}${H.length ? ` Yaklaşan resmî tatiller: ${H.join('; ')}.` : ''}`, p.izin && L ? `${String(L.left).replace('.', ',')} gün yıllık iznin kaldı.` : g);
+}
+if (typeof module !== 'undefined') { module.exports = siriCevap; module.exports.arac = siriArac; }

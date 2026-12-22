@@ -18,8 +18,8 @@ on:
       makine:
         description: "Derleme makinesi (biri doluysa ötekini seç)"
         type: choice
-        default: macos-15-intel
-        options: [macos-15-intel, macos-15]
+        default: xcode-27
+        options: [xcode-27, macos-15-intel, macos-15]
 
 permissions:
   contents: write
@@ -39,11 +39,11 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           DEVICE_UDID: ${{ secrets.DEVICE_UDID }}
-        run: node tools/ios-hazirla.js
+        run: node tools/ios-hazirla.js && IMZA=dev node tools/ios-hazirla.js
 
   build-ipa:
     needs: [okuma, apple]
-    runs-on: ${{ inputs.makine || 'macos-15-intel' }}
+    runs-on: ${{ inputs.makine || 'xcode-27' }}
     steps:
       # Yeni depoda sayaç 1'den başladı; sürümler 1.0.41'in devamı olsun
       - name: Sürüm numarası
@@ -64,13 +64,15 @@ jobs:
           mkdir -p ios/Build
           node tools/make.js kaynak/Maas_Hesapla.js ios/Build/index.html --version=$VERSION
 
-      - name: En yeni Xcode'u seç (AlarmKit için iOS 26 SDK)
+      - name: En yeni Xcode'u seç (Siri AI araçları için iOS 27.3 SDK)
         run: |
           ls -d /Applications/Xcode*.app || true
           XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos || true
+          S=$(xcrun --sdk iphoneos --show-sdk-version); echo "SDK $S"
+          if [ "$(printf '%s\n27.3\n' "$S" | sort -V | head -1)" = 27.3 ]; then echo "SIRI=SIRI_AI" >> "$GITHUB_ENV"; else echo "::warning::iOS $S SDK: yapay zekâlı Siri araçları bu sürümde yok"; fi
 
       - name: XcodeGen kur
         run: brew install xcodegen
@@ -90,6 +92,7 @@ jobs:
             MARKETING_VERSION=$VERSION \
             CURRENT_PROJECT_VERSION=$NO \
             CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="${SIRI:-}" \
             build
 
       - name: IPA paketini oluştur
@@ -142,6 +145,21 @@ jobs:
       - name: Ad Hoc imzala
         run: bash tools/ios-adhoc.sh ios/build/DerivedData/Build/Products/Release-iphoneos/MaasHesapla.app MG-Security-PRO-AdHoc.ipa
 
+      # Yapay zekâlı Siri'nin uygulama araçları önizleme döneminde geliştirici imzası istiyor: kurulum sayfası bu sürümü kurar
+      - name: Geliştirici imzası için hazırla
+        env:
+          IMZA: dev
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVICE_UDID: ${{ secrets.DEVICE_UDID }}
+        run: node tools/ios-hazirla.js
+
+      - name: Geliştirici imzasıyla imzala
+        env:
+          IMZA: dev
+        run: bash tools/ios-adhoc.sh ios/build/DerivedData/Build/Products/Release-iphoneos/MaasHesapla.app MG-Security-PRO.ipa
+
       - name: Anahtarı sil
         if: always()
         run: rm -f "$RUNNER_TEMP"/imza.* "$RUNNER_TEMP"/*.mobileprovision
@@ -153,6 +171,7 @@ jobs:
           path: |
             MaasHesapla-iOS.ipa
             MG-Security-PRO-AdHoc.ipa
+            MG-Security-PRO.ipa
           if-no-files-found: error
           retention-days: 14
 
@@ -163,8 +182,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ios-v$VERSION" MG-Security-PRO-AdHoc.ipa MaasHesapla-iOS.ipa sayfa/manifest.plist --target "$GITHUB_SHA" --latest=false \
-            --title "Maaş Hesapla iOS $VERSION" --notes "Ad Hoc sürümü kurulum sayfasından kurulur: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/ · İmzasız sürüm (MaasHesapla-iOS.ipa) SideStore ya da LiveContainer içindir."
+          gh release create "ios-v$VERSION" MG-Security-PRO.ipa MG-Security-PRO-AdHoc.ipa MaasHesapla-iOS.ipa sayfa/manifest.plist --target "$GITHUB_SHA" --latest=false \
+            --title "Maaş Hesapla iOS $VERSION" --notes "Kurulum sayfası: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/ · İmzasız sürüm (MaasHesapla-iOS.ipa) SideStore ya da LiveContainer içindir."
 
       - name: Kurulum sayfasını güncelle
         run: |

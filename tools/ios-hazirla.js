@@ -1,6 +1,8 @@
 // Ad Hoc imza hazırlığı (App Store Connect API): telefonları hesaba kaydeder, takım kimliğini bulur.
 // Gizli değerler ortamdan okunur; UDID'ler ve anahtar ekrana yazılmaz.
 const fs = require('fs'), crypto = require('crypto');
+// IMZA=dev: geliştirici imzası (yapay zekâlı Siri'nin uygulama araçları için), yoksa Ad Hoc
+const DEV = process.env.IMZA === 'dev', TUR = DEV ? 'DEVELOPMENT' : 'DISTRIBUTION';
 const E = process.env, die = (m) => { console.log('::error::' + m); process.exit(1); };
 for (const k of ['ASC_KEY_P8', 'ASC_KEY_ID', 'ASC_ISSUER_ID', 'DEVICE_UDID']) if (!(E[k] || '').trim()) die(`${k} eklenmemiş (Settings > Secrets and variables > Actions).`);
 const mask = (v) => console.log('::add-mask::' + v);
@@ -43,14 +45,14 @@ async function api(method, path, data) {
   const pk = turet(key.export({ type: 'pkcs8', format: 'der' })), pub = crypto.createPublicKey(pk).export({ type: 'spki', format: 'der' });
   const T = E.RUNNER_TEMP; fs.writeFileSync(`${T}/imza.key`, pk.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
   const C = await api('GET', 'certificates?limit=200'); if (!C.ok) die(`Sertifikalar okunamadı (${C.status}): ${C.err}`);
-  let cert = C.data.find((c) => /DISTRIBUTION$/.test(c.attributes.certificateType) && new Date(c.attributes.expirationDate) > new Date(Date.now() + 30 * 864e5)
+  let cert = C.data.find((c) => (DEV ? /DEVELOPMENT$/ : /DISTRIBUTION$/).test(c.attributes.certificateType) && new Date(c.attributes.expirationDate) > new Date(Date.now() + 30 * 864e5)
     && new crypto.X509Certificate(Buffer.from(c.attributes.certificateContent, 'base64')).publicKey.export({ type: 'spki', format: 'der' }).equals(pub));
   if (!cert) {
     const csr = require('child_process').execFileSync('openssl', ['req', '-new', '-key', `${T}/imza.key`, '-subj', '/CN=MG Security PRO/C=TR']).toString();
-    const r = await api('POST', 'certificates', { type: 'certificates', attributes: { certificateType: 'DISTRIBUTION', csrContent: csr } });
-    if (!r.ok) die(`Dağıtım sertifikası oluşturulamadı (${r.status}): ${r.err}`);
-    cert = r.data; console.log('Dağıtım sertifikası oluşturuldu');
-  } else console.log('Dağıtım sertifikası hazır, bitiş', cert.attributes.expirationDate.slice(0, 10));
+    const r = await api('POST', 'certificates', { type: 'certificates', attributes: { certificateType: TUR, csrContent: csr } });
+    if (!r.ok) die(`${DEV ? 'Geliştirici' : 'Dağıtım'} sertifikası oluşturulamadı (${r.status}): ${r.err}`);
+    cert = r.data; console.log(DEV ? 'Geliştirici' : 'Dağıtım', 'sertifikası oluşturuldu');
+  } else console.log(DEV ? 'Geliştirici' : 'Dağıtım', 'sertifikası hazır, bitiş', cert.attributes.expirationDate.slice(0, 10));
   fs.writeFileSync(`${T}/imza.cer`, Buffer.from(cert.attributes.certificateContent, 'base64'));
 
   // uygulama kimlikleri ve Ad Hoc profilleri
@@ -71,11 +73,11 @@ async function api(method, path, data) {
       console.log(r.ok ? `${id} iCloud açıldı` : `::warning::iCloud açılamadı (${r.status}): ${r.err}`);
     }
     // aynı adlı eski profil silinip güncel cihaz ve yetkilerle yeniden oluşturulur
-    const pn = `MG AdHoc ${dosya}`;
+    const pn = `MG ${DEV ? 'Dev' : 'AdHoc'} ${dosya}`;
     for (const p of ((await api('GET', 'profiles?limit=200')).data || []).filter((x) => x.attributes.name === pn)) await api('DELETE', 'profiles/' + p.id);
-    const r = await api('POST', 'profiles', { type: 'profiles', attributes: { name: pn, profileType: 'IOS_APP_ADHOC' }, relationships: {
+    const r = await api('POST', 'profiles', { type: 'profiles', attributes: { name: pn, profileType: DEV ? 'IOS_APP_DEVELOPMENT' : 'IOS_APP_ADHOC' }, relationships: {
       bundleId: { data: { type: 'bundleIds', id: b.id } }, certificates: { data: [{ type: 'certificates', id: cert.id }] }, devices: { data: devIds.map((x) => ({ type: 'devices', id: x })) } } });
-    if (!r.ok) die(`${id}: Ad Hoc profili oluşturulamadı (${r.status}): ${r.err}`);
+    if (!r.ok) die(`${id}: ${DEV ? 'Geliştirici' : 'Ad Hoc'} profili oluşturulamadı (${r.status}): ${r.err}`);
     const raw = Buffer.from(r.data.attributes.profileContent, 'base64'); fs.writeFileSync(`${T}/${dosya}.mobileprovision`, raw);
     if (dosya === 'uygulama') { bulut = raw.toString('latin1').includes('com.apple.developer.ubiquity-kvstore-identifier') ? 1 : 0; console.log('iCloud yedeği profilde', bulut ? 'var' : 'YOK'); }
     const g = raw.toString('latin1').includes(`<string>${GRUP}</string>`); if (!g) eksik.push(id);

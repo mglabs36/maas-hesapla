@@ -1162,8 +1162,9 @@ function WEBAPP(core, BOOT, ROLES) {
   const siriView = () => {
     const step = (n, t) => `<div class="row"><span class="num purple">${n}</span><div class="row-t"><span class="s-st">${t}</span></div></div>`;
     return topBar('Siri', { back: 1 })
-      + secH('Doğrudan sor') + card(...['Hey Siri, yarın vardiyam var mı', 'Hey Siri, cuma izinli miyim', 'Hey Siri, vardiyam ne zaman', 'Hey Siri, bu ay maaşım ne kadar'].map((t) => `<div class="row"><div class="row-t"><b>“${t}”</b></div></div>`))
-      + secH('Siri anlamıyorsa: bir kez kur') + card(
+      + secH('Doğrudan sor') + card(...['Ayın 25’inde çalışıyor muyum', 'Yarın vardiyam var mı', 'Ne zaman izinliyim', 'Cuma kimlerle çalışıyorum', 'Bu ay maaşım ne kadar'].map((t) => `<div class="row"><div class="row-t"><b>“${t}”</b></div></div>`))
+      + '<p class="foot">Siri takvimine bakarsa cümleye uygulamanın adını ekle: “MG Security’ye göre ayın 25’inde çalışıyor muyum”. Yapay zekâlı Siri için iOS 27.3 gerekir.</p>'
+      + secH('Olmazsa: bir kez kur') + card(
         step(1, 'Aşağıdaki düğmeyle <b>Kestirmeler</b>’i aç, sağ üstte <b>+</b>’ya bas.'),
         step(2, 'Aramaya <b>MG Security</b> yaz, <b>Soru sor</b>’u seç.'),
         step(3, 'Üstteki ada dokun, <b>Yeniden Adlandır</b> de ve <b>Nöbetim</b> yaz. Bitti’ye bas.'),

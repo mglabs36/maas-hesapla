@@ -10,6 +10,20 @@ enum SiriMotor {
 
     static func cevap(_ soru: String) -> String { sor(soru).0 }
 
+    /// Yapay zekâlı Siri'nin araçları: (ayrıntılı bilgi, söylenecek kısa cevap)
+    static func arac(_ ad: String, _ p: [String: Any]) -> (String, String) {
+        let olmadi = ("Bilgi alınamadı. MG Security PRO uygulaması bir kez açılmalı.", "Önce MG Security PRO uygulamasını bir kez aç, sonra tekrar sor.")
+        guard let json = UserDefaults.standard.string(forKey: anahtar), let url = Bundle.main.url(forResource: "siri", withExtension: "js"),
+              let kod = try? String(contentsOf: url, encoding: .utf8), let ctx = JSContext() else { return olmadi }
+        ctx.evaluateScript(kod)
+        ctx.setObject(json, forKeyedSubscript: "__veri" as NSString)
+        ctx.setObject(ad, forKeyedSubscript: "__ad" as NSString)
+        ctx.setObject(p, forKeyedSubscript: "__p" as NSString)
+        let r = ctx.evaluateScript("siriArac(__ad, __p, JSON.parse(__veri), Date.now())")
+        guard ctx.exception == nil, let t = r?.forProperty("t")?.toString(), let k = r?.forProperty("k")?.toString(), !t.isEmpty, t != "undefined" else { return olmadi }
+        return (t, k)
+    }
+
     /// (cevap, soru anlaşıldı mı)
     static func sor(_ soru: String) -> (String, Bool) {
         guard let json = UserDefaults.standard.string(forKey: anahtar) else {

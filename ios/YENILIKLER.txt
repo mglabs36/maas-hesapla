@@ -1,4 +1,2 @@
-Siri cevapları baştan elden geçti: vardiyanın bittiğini, sürdüğünü ve “bu akşam”ı biliyor.
-Yazıyla söylenen tarihleri (ayın yirmi beşi), mesai saatini, kalan vardiyayı ve vardiya amirini de cevaplıyor.
-Vardiya ve izin soruları artık birbirine karışmıyor.
-Siri soruyu anlamazsa bir daha soruyor.
+Yapay zekâlı Siri artık vardiyalarına doğrudan bakabiliyor: “Ayın 25’inde çalışıyor muyum”, “Cuma kimlerle çalışıyorum”, “Bu ay maaşım ne kadar”.
+Bu sürüm için Geliştirici Modu açık olmalı (iPhone Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu).

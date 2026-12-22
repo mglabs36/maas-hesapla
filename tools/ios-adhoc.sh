@@ -28,7 +28,7 @@ imzala() { # paket profil kimlik
 <plist version="1.0"><dict>
 <key>application-identifier</key><string>$TEAM_ID.$3</string>
 <key>com.apple.developer.team-identifier</key><string>$TEAM_ID</string>
-<key>get-task-allow</key><false/>
+<key>get-task-allow</key><$([ "${IMZA:-}" = dev ] && echo true || echo false)/>
 <key>keychain-access-groups</key><array><string>$O</string></array>
 $GX
 </dict></plist>
@@ -51,4 +51,4 @@ for Q in "$X" "$X/PlugIns/VardiyaWidget.appex"; do
 done
 if [ "${BULUT:-0}" = 1 ]; then codesign -d --entitlements - --xml "$X" 2>/dev/null | grep -qF "ubiquity-kvstore-identifier"; echo "iCloud yetkisi imzada"; fi
 (cd "$W" && /usr/bin/zip -qry "$OUT" Payload)
-echo "Ad Hoc imza doğrulandı"
+echo "${IMZA:-Ad Hoc} imza doğrulandı"
