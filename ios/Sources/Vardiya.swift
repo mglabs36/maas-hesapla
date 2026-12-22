@@ -423,6 +423,11 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
                 center.add(UNNotificationRequest(identifier: prefix + id, content: c, trigger: trigger)) { err in if err == nil { box.addNotif() } }
             }
             // izin durumu ve sonuç sayfaya bildirilir (deneme düğmesi için)
+            #if DEBUG
+            let ornek = ProcessInfo.processInfo.environment["MG_ORNEK"] != nil
+            #else
+            let ornek = false
+            #endif
             center.getNotificationSettings { st in
                 let auth: String
                 switch st.authorizationStatus {
@@ -430,7 +435,7 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
                 case .notDetermined: auth = "notDetermined"
                 default: auth = "authorized"
                 }
-                if st.authorizationStatus == .notDetermined && !all.isEmpty {
+                if st.authorizationStatus == .notDetermined && !all.isEmpty && !ornek {
                     center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { group.leave() }
