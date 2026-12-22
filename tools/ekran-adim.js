@@ -1,7 +1,6 @@
 // Ekran görüntüsü adımları: ad -> uygulamada çalışacak kod. Bütün isimler uydurmadır.
 const ADIM = {
-  'isinma': '', 'hesapla': '', 'geri': 'scrollTo(0,260);setTimeout(()=>scrollTo(0,0),900)', 'vardiya': "A.tab('shift')", 'menu': "document.querySelector('.acts .ibtn').click()",
-  'zam-acik': "A.tab('set');A.raise()", 'hesapla-acik': '', 'gorunum-acik': "document.querySelector('.acts .ibtn').click();setTimeout(()=>document.querySelector('.menu button').click(),900)",
+  'isinma': '', 'hesapla': '', 'hesapla-acik': '', 'vardiya': "A.tab('shift')", 'vardiya-acik': "A.tab('shift')", 'geri': 'scrollTo(0,260);setTimeout(()=>scrollTo(0,0),900)',
 };
 const ad = require.main === module ? process.argv[2] : 'hesapla'; if (!ad) { console.log(Object.keys(ADIM).join('\n')); process.exit(0); }
 const veri = () => {

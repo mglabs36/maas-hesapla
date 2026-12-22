@@ -17,5 +17,5 @@ xcrun simctl install "$D" "$APP"
 for A in $(node tools/ekran-adim.js); do
   xcrun simctl ui "$D" appearance "$([[ $A == *acik ]] && echo light || echo dark)"
   SIMCTL_CHILD_MG_ORNEK="$(node tools/ekran-adim.js "$A")" xcrun simctl launch --terminate-running-process "$D" com.mglabs.maashesapla.ios >/dev/null
-  sleep 15; xcrun simctl io "$D" screenshot "ekran/$A.png" >/dev/null 2>&1; echo "$A"
+  sleep 25; xcrun simctl io "$D" screenshot "ekran/$A.png" >/dev/null 2>&1; echo "$A"
 done

@@ -1153,9 +1153,10 @@ html[data-layout=likit],html[data-layout=likit] body{font-family:var(--sf)}
 html[data-layout=likit] body{background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(--brand) 20%,transparent),transparent 75%) no-repeat,var(--bg);background-attachment:fixed}
 :is(html[data-layout=likit],.pv-likit) .hero-amt,:is(html[data-layout=likit],.pv-likit) .v-hero .v-big,:is(html[data-layout=likit],.pv-likit) .hc-a,:is(html[data-layout=likit],.pv-likit) .lk-amt{font-family:var(--sfd)}
 /* cam malzemesi */
-html[data-layout=likit] .navbar,:is(html[data-layout=likit],.pv-likit) .ibtn.soft,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:var(--glassBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--glassEdge)}
-@supports (-apple-visual-effect:-apple-system-glass-material){html[data-layout=likit] .navbar,:is(html[data-layout=likit],.pv-likit) .ibtn.soft,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}
-html.cam-bekle .top .ibtn.soft{background:var(--glassBg);box-shadow:var(--glassEdge);-apple-visual-effect:none}}
+html[data-layout=likit] .navbar,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:var(--glassBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--glassEdge)}
+@supports (-apple-visual-effect:-apple-system-glass-material){html[data-layout=likit] .navbar,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}}
+/* üst düğmeler: sistem camı yapışkan başlıkta yerinden kayıyor (WebKit), arkasında bulanacak içerik de yok; aynı görünüm düz stille */
+:is(html[data-layout=likit],.pv-likit) .ibtn.soft{background:var(--glassBg);box-shadow:var(--glassEdge);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* üst başlık */
 :is(html[data-layout=likit],.pv-likit) .top{background:transparent;min-height:76px}
 :is(html[data-layout=likit],.pv-likit) .top-t h1{font-family:var(--sfd);font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.4px}

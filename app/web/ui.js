@@ -1339,10 +1339,6 @@ function WEBAPP(core, BOOT, ROLES) {
     if (s !== scrolled || force === true) scrolled = s;
   }
   window.addEventListener('scroll', () => onScroll(), { passive: true });
-  // iOS camı, ekran ölçüsü oturmadan çizilen düğmeyi yanlış yerde bırakabiliyor: üst düğmelere cam, ölçü oturunca verilir
-  let camT = 0;
-  function camBekle() { if (!CAPS.cam) return; document.documentElement.classList.add('cam-bekle'); clearTimeout(camT); camT = setTimeout(() => document.documentElement.classList.remove('cam-bekle'), 350); }
-  window.addEventListener('resize', camBekle); window.addEventListener('load', camBekle);
 
   let swiped = false;
   function bindSwipes() {
@@ -1958,7 +1954,6 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= BAŞLAT =================
   document.body.insertAdjacentHTML('beforeend', `<nav class="navbar">${TABS.map(([k, t, i]) => `<button class="nav-i tap" data-tab="${k}" onclick="A.tab('${k}')"><span class="ind">${ic(i)}</span><span class="lab">${t}</span></button>`).join('')}</nav>`);
   applyTheme();
-  camBekle();
   if (!st.likit && CAPS.cam) { st.likit = 1; st.layout = 'likit'; st.lookPicked = true; saveSettings(); applyTheme(); }
   if (!st.onboarded && !db.history.length) { render(); showOnboarding(false); }
   else {
