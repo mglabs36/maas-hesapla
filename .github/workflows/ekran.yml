@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   ekran:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        makine: [macos-26, macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.makine }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +24,6 @@ jobs:
           node-version: "22"
       - run: bash tools/ekran.sh
       - run: |
-          cd ekran && git init -q -b ekran && git add -A
+          cd ekran && git init -q -b ekran-${{ matrix.makine }} && git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ekran görüntüleri"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ekran
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ekran-${{ matrix.makine }}

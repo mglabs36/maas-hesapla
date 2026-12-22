@@ -2,9 +2,10 @@
 # iPhone benzetiminde uygulamayı uydurma verilerle açar, tools/ekran-adim.js'deki adımların görüntülerini alır
 set -euo pipefail
 XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); sudo xcode-select -s "$XC"; xcodebuild -version
+S=$(xcrun --sdk iphoneos --show-sdk-version); K=DEBUG; [ "$(printf '%s\n27.3\n' "$S" | sort -V | head -1)" = 27.3 ] && K="DEBUG SIRI_AI"
 mkdir -p ios/Build ekran; node tools/make.js kaynak/Maas_Hesapla.js ios/Build/index.html --version=1.0.0
 which xcodegen >/dev/null || brew install xcodegen
-(cd ios && xcodegen generate && xcodebuild -project MaasHesapla.xcodeproj -scheme MaasHesapla -configuration Debug -sdk iphonesimulator -derivedDataPath build/Sim CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG SIRI_AI" build | tail -3)
+(cd ios && xcodegen generate && xcodebuild -project MaasHesapla.xcodeproj -scheme MaasHesapla -configuration Debug -sdk iphonesimulator -derivedDataPath build/Sim CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS="$K" build | tail -3)
 APP=ios/build/Sim/Build/Products/Debug-iphonesimulator/MaasHesapla.app
 cp ios/Build/index.html "$APP/"; mkdir -p "$APP/fonts"; cp app/src/main/assets/fonts/*.woff "$APP/fonts/"; cp app/src/main/assets/logo.png app/web/siri.js "$APP/"
 codesign -f -s - "$APP/PlugIns/VardiyaWidget.appex"; codesign -f -s - "$APP"
