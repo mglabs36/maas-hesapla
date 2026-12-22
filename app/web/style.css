@@ -1153,15 +1153,14 @@ html[data-layout=likit],html[data-layout=likit] body{font-family:var(--sf)}
 html[data-layout=likit] body{background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(--brand) 20%,transparent),transparent 75%) no-repeat,var(--bg);background-attachment:fixed}
 :is(html[data-layout=likit],.pv-likit) .hero-amt,:is(html[data-layout=likit],.pv-likit) .v-hero .v-big,:is(html[data-layout=likit],.pv-likit) .hc-a,:is(html[data-layout=likit],.pv-likit) .lk-amt{font-family:var(--sfd)}
 /* cam malzemesi */
-html[data-layout=likit] .navbar,:is(html[data-layout=likit],.pv-likit) .ibtn.soft,:is(html[data-layout=likit],.pv-likit) .lk-per,:is(html[data-layout=likit],.pv-likit) .v-mbar,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:var(--glassBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--glassEdge)}
-@supports (-apple-visual-effect:-apple-system-glass-material){html[data-layout=likit] .navbar,:is(html[data-layout=likit],.pv-likit) .ibtn.soft,:is(html[data-layout=likit],.pv-likit) .lk-per,:is(html[data-layout=likit],.pv-likit) .v-mbar,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}}
+html[data-layout=likit] .navbar,:is(html[data-layout=likit],.pv-likit) .ibtn.soft,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:var(--glassBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--glassEdge)}
+@supports (-apple-visual-effect:-apple-system-glass-material){html[data-layout=likit] .navbar,:is(html[data-layout=likit],.pv-likit) .ibtn.soft,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}}
 /* üst başlık */
 :is(html[data-layout=likit],.pv-likit) .top{background:transparent;min-height:76px}
 :is(html[data-layout=likit],.pv-likit) .top-t h1{font-family:var(--sfd);font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.4px;transition:font-size .2s}
 :is(html[data-layout=likit],.pv-likit) .top-t span{font-size:14px;color:var(--text2)}
-:is(html[data-layout=likit],.pv-likit) .top.scrolled{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
-:is(html[data-layout=likit],.pv-likit) .top::before{content:"";position:absolute;inset:0 0 -18px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(var(--bg) 45%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask:linear-gradient(#000 55%,transparent);mask:linear-gradient(#000 55%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .top.scrolled::before{opacity:.94}
+:is(html[data-layout=likit],.pv-likit) .top.scrolled{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+:is(html[data-layout=likit],.pv-likit) .top.scrolled{background:linear-gradient(var(--bg) 70%,color-mix(in srgb,var(--bg) 0%,transparent))}
 :is(html[data-layout=likit],.pv-likit) .top.scrolled .top-t h1{font-size:20px;line-height:26px}
 :is(html[data-layout=likit],.pv-likit) .top.scrolled .top-t span{display:none}
 :is(html[data-layout=likit],.pv-likit) .ibtn{border-radius:50%;width:44px;height:44px}
@@ -1220,7 +1219,7 @@ html[data-layout=likit] .menu{border-radius:28px;padding:8px}html[data-layout=li
 html[data-layout=likit] #snack,html.dark[data-layout=likit] #snack{border-radius:999px;color:var(--text);padding-left:20px}
 html[data-layout=likit] #snack .ic,html[data-layout=likit] #snack button{color:var(--brand)}
 /* ay seçici */
-.lk-per{display:flex;align-items:center;margin:2px 16px 14px;height:48px;padding:0 4px;border-radius:999px}
+.lk-per{background:var(--card);display:flex;align-items:center;margin:2px 16px 14px;height:48px;padding:0 4px;border-radius:999px}
 .lk-per>button{width:44px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--text)}
 .lk-per .lk-m{flex:1;gap:4px;width:auto}.lk-m b{font-size:17px;font-weight:600;letter-spacing:-.2px}.lk-m .ic{width:18px;height:18px;color:var(--text2)}
 .lk-note{margin:0 16px}.lk-note>:first-child:not(:empty){margin-top:0}.lk-note>:not(:empty){margin-bottom:12px}
@@ -1251,6 +1250,7 @@ html[data-layout=likit] #snack .ic,html[data-layout=likit] #snack button{color:v
 :is(html[data-layout=likit],.pv-likit) .v-day{border-radius:14px}:is(html[data-layout=likit],.pv-likit) .v-team span{background:color-mix(in srgb,var(--text) 6%,transparent)}
 :is(html[data-layout=likit],.pv-likit) .v-two button{border-radius:22px;box-shadow:none}
 :is(html[data-layout=likit],.pv-likit) .v-qa .qa-b{border-radius:22px}
-html[data-layout=likit] .sbar{background:none}
-html[data-layout=likit] .top::before{top:calc(-1*var(--sat))}
+html[data-layout=likit] .sbar{background:none;transition:background-color .2s}
+html[data-layout=likit]:has(.top.scrolled) .sbar{background:var(--bg)}
 :is(html[data-layout=likit],.pv-likit) .row.step .row-t span{display:none}
+:is(html[data-layout=likit],.pv-likit) .v-mbar{background:var(--card)}
