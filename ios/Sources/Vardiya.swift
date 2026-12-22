@@ -60,7 +60,7 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
     static let sounds: [(String, String)] = [("default", "iPhone alarm sesi"), ("siren", "Siren (en yüksek)"), ("klasik", "Klasik (yüksek)"), ("zil", "Zil (yüksek)"), ("dijital", "Dijital"), ("can", "Çan"), ("melodi", "Melodi"), ("yumusak", "Yumuşak")]
     static var capsJSON: String {
         let s = sounds.map { "{\"id\":\"\($0.0)\",\"t\":\"\($0.1)\"}" }.joined(separator: ",")
-        return "{\"ocr\":true,\"notif\":true,\"alarm\":\"\(alarmKind)\",\"widget\":true,\"siri\":true,\"update\":\(Guncelleme.acik),\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"sounds\":[\(s)]}"
+        return "{\"ocr\":true,\"notif\":true,\"alarm\":\"\(alarmKind)\",\"widget\":true,\"siri\":true,\"update\":\(Guncelleme.acik),\"cloud\":\(Bulut.acik),\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"sounds\":[\(s)]}"
     }
     private var pickOnly = false
     private var player: AVAudioPlayerLike?

@@ -1,3 +1,5 @@
-Otomatik aktarma açıkken çizelgesi olan bütün aylar kendiliğinden aktarılıyor.
-Vardiya sayfası aktarılan ayda artık “Aktar” yerine “Aktarıldı” gösteriyor.
-Her ayın hesabı ayrı tutuluyor; Kasım ile Aralık karışmıyor.
+Uygulama sadeleşti: tekrarlar kalktı, bütün ayarlar tek yerde.
+Maaş çizelgeden kendiliğinden hesaplanıyor; Aktar ve Kaydet düğmeleri kalktı, aylar Geçmiş'e kendiliğinden giriyor.
+Hesapla ve Vardiya sayfaları aynı maaşı gösteriyor.
+Takvimde gündüz güneş, gece ay simgesiyle görünüyor.
+Kayıtlar iCloud'a kendiliğinden yedekleniyor.

@@ -17,9 +17,11 @@ W="$RUNNER_TEMP/adhoc"; rm -rf "$W"; mkdir -p "$W/Payload"; cp -R "$APP" "$W/Pay
 O="$TEAM_ID.com.mglabs.maashesapla"
 for Q in "$X" "$X/PlugIns/VardiyaWidget.appex"; do /usr/libexec/PlistBuddy -c "Add :MGOrtakGrup string $O" "$Q/Info.plist"; done
 /usr/libexec/PlistBuddy -c "Add :MGDagitim string adhoc" "$X/Info.plist"
+[ "${BULUT:-0}" = 1 ] && /usr/libexec/PlistBuddy -c "Add :MGBulut string 1" "$X/Info.plist" || echo "::warning::iCloud yedeği bu sürümde kapalı"
 imzala() { # paket profil kimlik
   cp "$2" "$1/embedded.mobileprovision"
   local GX=""; [ "${GRUP_VAR:-0}" = 1 ] && GX="<key>com.apple.security.application-groups</key><array><string>$G</string></array>"
+  [ "${BULUT:-0}" = 1 ] && [ "$3" = com.mglabs.maashesapla.ios ] && GX="$GX<key>com.apple.developer.ubiquity-kvstore-identifier</key><string>$TEAM_ID.$3</string>"
   cat > "$W/yetki.plist" <<Y
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -47,5 +49,6 @@ for Q in "$X" "$X/PlugIns/VardiyaWidget.appex"; do
   plutil -extract DeveloperCertificates.0 raw -o - "$W/p.plist" | base64 -d | cmp - "$RUNNER_TEMP/imza.cer"
   echo "$(basename "$Q"): $N telefon, bitiş $(plutil -extract ExpirationDate raw -o - "$W/p.plist")"
 done
+if [ "${BULUT:-0}" = 1 ]; then codesign -d --entitlements - --xml "$X" 2>/dev/null | grep -qF "ubiquity-kvstore-identifier"; echo "iCloud yetkisi imzada"; fi
 (cd "$W" && /usr/bin/zip -qry "$OUT" Payload)
 echo "Ad Hoc imza doğrulandı"

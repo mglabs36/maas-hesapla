@@ -54,7 +54,7 @@ async function api(method, path, data) {
   fs.writeFileSync(`${T}/imza.cer`, Buffer.from(cert.attributes.certificateContent, 'base64'));
 
   // uygulama kimlikleri ve Ad Hoc profilleri
-  const GRUP = 'group.com.mglabs.maashesapla'; let team = '', eksik = [];
+  const GRUP = 'group.com.mglabs.maashesapla'; let team = '', eksik = [], bulut = 0;
   for (const [id, name, dosya] of [['com.mglabs.maashesapla.ios', 'MG Security PRO', 'uygulama'], ['com.mglabs.maashesapla.ios.widget', 'MG Security PRO Widget', 'widget']]) {
     const q = await api('GET', `bundleIds?limit=200&filter[identifier]=${id}`); if (!q.ok) die(`Uygulama kimliği okunamadı (${q.status}): ${q.err}`);
     let b = q.data.find((x) => x.attributes.identifier === id);
@@ -65,6 +65,11 @@ async function api(method, path, data) {
       const r = await api('POST', 'bundleIdCapabilities', { type: 'bundleIdCapabilities', attributes: { capabilityType: 'APP_GROUPS', settings: [] }, relationships: { bundleId: { data: { type: 'bundleIds', id: b.id } } } });
       if (!r.ok) die(`${id}: App Groups açılamadı (${r.status}): ${r.err}`); console.log(id, 'App Groups açıldı');
     }
+    // iCloud yedeği: yalnız anahtar-değer deposu kullanılır, kap (container) gerekmez
+    if (dosya === 'uygulama' && cp.ok && !cp.data.some((c) => c.attributes.capabilityType === 'ICLOUD')) {
+      const r = await api('POST', 'bundleIdCapabilities', { type: 'bundleIdCapabilities', attributes: { capabilityType: 'ICLOUD', settings: [{ key: 'ICLOUD_VERSION', options: [{ key: 'XCODE_6' }] }] }, relationships: { bundleId: { data: { type: 'bundleIds', id: b.id } } } });
+      console.log(r.ok ? `${id} iCloud açıldı` : `::warning::iCloud açılamadı (${r.status}): ${r.err}`);
+    }
     // aynı adlı eski profil silinip güncel cihaz ve yetkilerle yeniden oluşturulur
     const pn = `MG AdHoc ${dosya}`;
     for (const p of ((await api('GET', 'profiles?limit=200')).data || []).filter((x) => x.attributes.name === pn)) await api('DELETE', 'profiles/' + p.id);
@@ -72,13 +77,14 @@ async function api(method, path, data) {
       bundleId: { data: { type: 'bundleIds', id: b.id } }, certificates: { data: [{ type: 'certificates', id: cert.id }] }, devices: { data: devIds.map((x) => ({ type: 'devices', id: x })) } } });
     if (!r.ok) die(`${id}: Ad Hoc profili oluşturulamadı (${r.status}): ${r.err}`);
     const raw = Buffer.from(r.data.attributes.profileContent, 'base64'); fs.writeFileSync(`${T}/${dosya}.mobileprovision`, raw);
+    if (dosya === 'uygulama') { bulut = raw.toString('latin1').includes('com.apple.developer.ubiquity-kvstore-identifier') ? 1 : 0; console.log('iCloud yedeği profilde', bulut ? 'var' : 'YOK'); }
     const g = raw.toString('latin1').includes(`<string>${GRUP}</string>`); if (!g) eksik.push(id);
     console.log(id, 'profili hazır,', devIds.length, 'telefon, bitiş', r.data.attributes.expirationDate.slice(0, 10), g ? ', uygulama grubu var' : ', uygulama grubu YOK');
   }
   if (!/^[A-Z0-9]{10}$/.test(team || '')) die('Takım kimliği bulunamadı.');
   // grup yalnız Apple sitesinden elle bağlanabiliyor; yoksa uygulama yine kurulur, widget veri alamaz
   if (eksik.length) console.log(`Not: uygulama grubu (${GRUP}) Apple sitesinde bağlanmamış: ${eksik.join(', ')}. Widget ortak anahtar zincirini kullanır.`);
-  fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nCIHAZ=${devIds.length}\nGRUP_VAR=${eksik.length ? 0 : 1}\n`);
+  fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nCIHAZ=${devIds.length}\nGRUP_VAR=${eksik.length ? 0 : 1}\nBULUT=${bulut}\n`);
 })().catch((e) => die('Apple bağlantısı: ' + e.message));
 
 // P8'den belirlenimci RSA-2048 anahtarı (HMAC-SHA512 akışı + asal arama)

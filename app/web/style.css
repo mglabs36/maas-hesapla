@@ -1108,3 +1108,28 @@ html.android.dark:is([data-layout=cam]),html.android.dark .pv-cam{--glass:rgba(3
 html.android:is([data-layout=cam]) .navbar{background:var(--card)}
 html.android:is([data-layout=cam]) :is(.top.scrolled,.v-tabbar){background:var(--bg)}
 html.android:is([data-layout=cam]) body{background-attachment:scroll}
+
+/* Sade düzen: ikincil satırların simgeleri nötr, yazıları hafif; öne çıkan yalnız önemli olan */
+.gap{height:16px}
+.vban:empty{display:none}
+.v-ban>span{flex-direction:row;font-size:13.5px;font-weight:600}
+.v-ban i{display:flex;align-items:center;gap:6px}.v-ban i .ic{width:15px;height:15px}
+:is(.card .row,.fold,.fold-h) .tile:not(.hi):not(.dash){background:var(--t-grayS);color:var(--text2)}
+.row.danger .tile:not(.dash){background:var(--t-redS);color:var(--t-red)}
+.row-t b,.fold-t b{font-weight:500}
+.row.v-pay .row-t b{font-size:20px;line-height:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.v-day b .ic,.v-week .v-code .ic{width:18px;height:18px;display:inline-block;vertical-align:middle}
+.v-week .v-code .ic{width:16px;height:16px}
+.v-day b{line-height:20px;white-space:nowrap}
+.v-day b .ic+.ic{width:14px;height:14px;margin-left:-2px}
+.v-count span{display:inline-flex;align-items:center;gap:4px}.v-count .ic{width:15px;height:15px;color:var(--text2)}
+.v-count .c-g .ic{color:var(--t-gold)}.v-count .c-n .ic{color:var(--t-purple)}
+.v-qa{margin-top:16px}.v-qa.n4{grid-template-columns:repeat(4,1fr);gap:8px}
+.v-qa .qa-b{align-items:center;gap:8px;padding:12px 4px;text-align:center}
+.v-qa .qa-b span:last-child{font-size:12.5px;line-height:16px}
+.v-two{display:flex;gap:10px;margin:14px 16px 0}
+.v-two button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:13.5px;font-weight:600;color:var(--text)}
+.v-two .ic{width:17px;height:17px;color:var(--brand)}
+.onb~.scrim{z-index:60}
+.v-two{margin-bottom:12px}
+.swipe.hcard .sw-row{height:100%;box-sizing:border-box}

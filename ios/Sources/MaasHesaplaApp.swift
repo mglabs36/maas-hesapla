@@ -48,6 +48,9 @@ struct AppWebView: UIViewRepresentable {
             siriSync: function (json) { post('siriSync', [String(json)]); },
             updateCheck: function () { post('updateCheck', []); },
             updateInstall: function () { post('updateInstall', []); },
+            cloudSave: function (id, json) { post('cloudSave', [String(id), String(json)]); },
+            cloudList: function () { post('cloudList', []); },
+            cloudLoad: function (id) { post('cloudLoad', [String(id)]); },
             notifPerm: function () { post('notifPerm', []); },
             alarmPerm: function () { post('alarmPerm', []); },
             openCalendar: function (name, text) { post('openCalendar', [String(name), String(text)]); },
@@ -75,6 +78,7 @@ struct AppWebView: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         context.coordinator.webView = webView
         context.coordinator.vardiya.webView = webView
+        Bulut.basla { [weak c = context.coordinator] in c?.bulutListe() }
 
         if let html = Bundle.main.url(forResource: "index", withExtension: "html") {
             webView.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
@@ -143,6 +147,17 @@ struct AppWebView: UIViewRepresentable {
                 Guncelleme.denetle { [weak self] j in DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.__onUpdate&&window.__onUpdate(\(j))", completionHandler: nil) } }
             case "updateInstall":
                 Guncelleme.kur()
+            case "cloudSave" where args.count >= 2:
+                DispatchQueue.global(qos: .utility).async { [weak self] in
+                    let r = Bulut.kaydet(kimlik: args[0], json: args[1])
+                    DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.__onCloudSaved&&window.__onCloudSaved(\(r))", completionHandler: nil) }
+                }
+            case "cloudList":
+                bulutListe()
+            case "cloudLoad" where args.count >= 1:
+                var j = "null"
+                if let t = Bulut.oku(args[0]), let d = try? JSONSerialization.data(withJSONObject: [t]), let s = String(data: d, encoding: .utf8) { j = "\(s)[0]" }
+                webView?.evaluateJavaScript("window.__onCloudData&&window.__onCloudData(\(j))", completionHandler: nil)
             case "notifPerm":
                 vardiya.notifPermission()
             case "alarmPerm":
@@ -163,6 +178,10 @@ struct AppWebView: UIViewRepresentable {
             default:
                 break
             }
+        }
+
+        func bulutListe() {
+            webView?.evaluateJavaScript("window.__onCloudList&&window.__onCloudList(\(Bulut.liste()))", completionHandler: nil)
         }
 
         private func safeName(_ name: String, ext: String) -> String {

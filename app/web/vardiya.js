@@ -13,7 +13,7 @@ function VARDIYA(X) {
   const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const DSH = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
   const fmtHM = (m) => `${p2(Math.floor(((m % 1440) + 1440) % 1440 / 60))}:${p2(((m % 60) + 60) % 60)}`;
-  const KIND_T = { shift: 'Çalışılan vardiya', izin: 'Yıllık izin gibi sayılır', off: 'İzinli gün (hafta tatili)', none: 'Hesaba girmez' };
+  const KIND_T = { shift: 'Çalışılan vardiya', izin: 'Yıllık izin gibi sayılır', off: 'Boş gün (hafta tatili)', none: 'Hesaba girmez' };
   const caps = (() => { try { return JSON.parse(nat('caps') || '{}') || {}; } catch (e) { return {}; } })();
   const NATIVE = !!(N && typeof N.scanSheet === 'function');
 
@@ -41,7 +41,6 @@ function VARDIYA(X) {
     if (n.alarmVib == null) n.alarmVib = true;
     n.alarmSound = n.alarmSound || { id: 'default', t: 'Varsayılan' };
     v.leave2 = v.leave2 || {};
-    if (v.autoApply == null) v.autoApply = false;
     n.eve = Object.assign(n.eve || {}, { on: false, at: '21:00', ...(n.eve || {}) });
     return v;
   }
@@ -51,7 +50,7 @@ function VARDIYA(X) {
   let autoBusy = false;
   function autoSync(force) {
     const v = V();
-    if (!v.autoApply || autoBusy || typeof X.applyToCalc !== 'function') return false;
+    if (autoBusy || typeof X.applyToCalc !== 'function') return false;
     const c0 = X.calc(); if (!c0) return false;
     let n = 0;
     autoBusy = true;
@@ -135,9 +134,10 @@ function VARDIYA(X) {
   function suggest(y, m) { const s = summary(y, m); return { shifts: s.shifts, izin: s.izin, bayram: s.bayram, s }; }
   function projection(y, m) {
     const sg = suggest(y, m);
-    const c = X.draftOf(y, m); // o ayın kendi ek mesai ve kesintileri
-    const d = { ...X.newCalcFor(y, m), shifts: sg.shifts, izin: sg.izin, bayram: sg.bayram, ...(c ? { ekList: c.ekList, ekfm: c.ekfm, kesList: c.kesList, kesSaat: c.kesSaat } : {}) };
-    return { T: X.totals(d, st()), sg };
+    // Hesapla sayfasındaki hesabın aynısı: iki sayfada farklı maaş görünmez. Hesap henüz yoksa çizelgeden bulunur.
+    const c = X.draftOf(y, m), bos = !c || (!c.auto && !c.shifts && !c.izin && !c.bayram);
+    const d = !bos ? c : { ...X.newCalcFor(y, m), ...(c || {}), shifts: sg.shifts, izin: sg.izin, bayram: sg.bayram };
+    return { T: X.totals(d, X.stFor(y, m)), sg, d, elle: !bos && !(d.shifts === sg.shifts && d.izin === sg.izin && r2(d.bayram || 0) === r2(sg.bayram)) };
   }
 
   // ----- Sonraki vardiya / şu anki durum -----
@@ -224,7 +224,7 @@ function VARDIYA(X) {
         // o ay zaten yedek alındıysa hatırlatılmaz
         if (dt <= now || (last && last.getFullYear() === dt.getFullYear() && last.getMonth() === dt.getMonth())) continue;
         keep.push({ id: `yedek${dt.getFullYear()}${p2(dt.getMonth() + 1)}`, at: dt.getTime(), title: 'Yedek alma zamanı',
-          body: `${last ? `Son yedeğin ${last.getDate()} ${AYLAR[last.getMonth()]} ${last.getFullYear()} tarihli.` : 'Henüz yedek almadın.'} Ayarlar › Veriler ve yedek › Verileri yedekle’den dosyanı kaydet.` });
+          body: `${last ? `Son yedeğin ${last.getDate()} ${AYLAR[last.getMonth()]} ${last.getFullYear()} tarihli.` : 'Henüz yedek almadın.'} Ayarlar › Dosyaya yedekle’den dosyanı kaydet.` });
       }
     }
     notifs.sort((a, b) => a.at - b.at); alarms.sort((a, b) => a.at - b.at);
@@ -266,6 +266,10 @@ function VARDIYA(X) {
   // ----- Ortak parçalar -----
   const codeCls = (code) => (code ? `k-${def(code).c || 'other'}` : 'k-empty');
   const chip = (code, extra = '') => `<span class="v-code ${codeCls(code)}${extra}">${esc(code ? short(code) : '·')}</span>`;
+  // Takvimde gündüz güneş, gece ay ile gösterilir; çizelgedeki öteki kodlar olduğu gibi yazılır
+  const SYM = { 1: 'sun', 2: 'moon' };
+  const sym = (c) => (!c ? '–' : SYM[c] ? ic(SYM[c]) : c === '1+2' || c === '2+1' ? ic('sun') + ic('moon') : c === 'OFF' ? 'Boş' : esc(short(c)));
+  const symChip = (c) => `<span class="v-code ${codeCls(c)}" title="${esc(c ? def(c).t : '')}">${sym(c)}</span>`;
   function calGrid(y, m, cells, o = {}) {
     const N0 = C.daysIn(y, m);
     const off = (new Date(y, m - 1, 1).getDay() + 6) % 7;
@@ -278,7 +282,7 @@ function VARDIYA(X) {
       const isT = now.getFullYear() === y && now.getMonth() + 1 === m && now.getDate() === d;
       const hd = hol[`${m}-${d}`];
       const flags = o.flags ? o.flags(d) : '';
-      h += `<button class="v-day tap ${codeCls(c)}${isT ? ' today' : ''}${o.bad && o.bad(d) ? ' bad' : ''}${o.chg && o.chg(d) ? ' v-chg' : ''}" onclick="${o.act ? o.act(d) : `A.vDay(${y},${m},${d})`}"><i>${d}</i><b>${esc(c ? short(c) : '–')}</b>${hd ? `<em class="hol" title="${esc(hd.t)}"></em>` : ''}${flags}</button>`;
+      h += `<button class="v-day tap ${codeCls(c)}${isT ? ' today' : ''}${o.bad && o.bad(d) ? ' bad' : ''}${o.chg && o.chg(d) ? ' v-chg' : ''}" onclick="${o.act ? o.act(d) : `A.vDay(${y},${m},${d})`}" aria-label="${d} ${esc(c ? def(c).t : 'kayıt yok')}"><i>${d}</i><b>${sym(c)}</b>${hd ? `<em class="hol" title="${esc(hd.t)}"></em>` : ''}${flags}</button>`;
     }
     return h + '</div>';
   }
@@ -396,7 +400,7 @@ function VARDIYA(X) {
     const rec = V().months[ym];
     const tab = ui.chartTab || (rec && rec.photo ? 'photo' : 'table');
     let h = topBar(ymLabel(p.y, p.m), { back: true, over: 'Çizelge', actions: tab === 'photo' ? iconBtn('add', 'A.vZoom(1)', 'Büyüt', 'soft') + iconBtn('reset', 'A.vZoom(0)', 'Sığdır', 'soft') : '' });
-    h += `<div class="v-tabbar"><div class="seg2"><button class="tap${tab === 'photo' ? ' on' : ''}" onclick="A.vChartTab('photo')">Çizelge Fotoğrafı</button><button class="tap${tab === 'table' ? ' on' : ''}" onclick="A.vChartTab('table')">Çizelge Tablosu</button></div></div>`;
+    h += `<div class="v-tabbar"><div class="seg2"><button class="tap${tab === 'photo' ? ' on' : ''}" onclick="A.vChartTab('photo')">Çizelge fotoğrafı</button><button class="tap${tab === 'table' ? ' on' : ''}" onclick="A.vChartTab('table')">Çizelge tablosu</button></div></div>`;
     if (!rec) return h + '<p class="foot">Bu ay için çizelge yok.</p>';
     if (tab === 'table') {
       const used = [...new Set([r0(rec.cells), ...(rec.team || []).map((x) => r0(x.c))].flat())].filter(Boolean);
@@ -423,7 +427,7 @@ function VARDIYA(X) {
     const now = new Date();
     const S = status(now);
     const nm = myName();
-    let h = topBar('Vardiyalarım', { over: nm || 'Nöbet çizelgen', actions: iconBtn('add', 'A.vAdd()', 'Çizelge ekle', 'soft') + iconBtn('settings', "A.push('v_set')", 'Vardiya ayarları', 'soft') });
+    let h = topBar('Vardiyalarım', { over: nm || 'Nöbet çizelgen', actions: iconBtn('add', 'A.vAdd()', 'Çizelge ekle', 'soft') + (rec ? iconBtn('more', `A.vMore(this,${y},${m})`, 'Diğer', 'soft') : '') });
     if (!nm) h += card(row({ icon: 'person', color: 'gold', title: 'Adını soyadını yaz', sub: 'Çizelgede seni bulabilmem için gerekli', act: 'A.vName()' }));
     // Bugün / sıradaki vardiya
     if (Object.keys(V().months).length) {
@@ -435,52 +439,36 @@ function VARDIYA(X) {
       const nx = S.list.filter((x) => new Date(x.y, x.m - 1, x.d) >= new Date(now.getFullYear(), now.getMonth(), now.getDate())).slice(0, 7);
       h += `<section class="hero v-hero"><div class="hero-top"><span class="pill static">${ic('event')}<span>${esc(cap)}</span></span></div>`
         + `<div class="v-big">${esc(big)}</div><div class="v-sub">${esc(sub)}</div>`
-        + (nx.length ? `<div class="v-week">${nx.map((x) => { const dt = new Date(x.y, x.m - 1, x.d); return `<div><span>${DSH[(dt.getDay() + 6) % 7]}</span>${chip(x.code)}<em>${x.d}</em></div>`; }).join('')}</div>` : '') + '</section>';
+        + (nx.length ? `<div class="v-week">${nx.map((x) => { const dt = new Date(x.y, x.m - 1, x.d); return `<div><span>${DSH[(dt.getDay() + 6) % 7]}</span>${symChip(x.code)}<em>${x.d}</em></div>`; }).join('')}</div>` : '') + '</section>';
     }
     // Ay seçimi (sade)
     h += `<div class="v-mbar">${iconBtn('chevL', 'A.vShift(-1)', 'Önceki ay', 'soft2')}<button class="tap v-mlab" onclick="A.vPickMonth()"><b>${esc(ymLabel(y, m))}</b>${ic('expand')}</button>${iconBtn('chevR', 'A.vShift(1)', 'Sonraki ay', 'soft2')}</div>`;
     if (!rec) {
-      h += `<div class="card"><div class="empty">${tile('event', 'blue')}<b>${esc(ymLabel(y, m))} çizelgesi yok</b><span>Nöbet çizelgesinin fotoğrafını ekle; vardiyaların takvime işlenir, bildirimler kurulur ve maaş hesabına aktarılabilir.</span>`
+      h += `<div class="card"><div class="empty">${tile('event', 'blue')}<b>${esc(ymLabel(y, m))} çizelgesi yok</b><span>Nöbet çizelgesinin fotoğrafını ekle; vardiyaların takvime işlenir, maaşın hesaplanır.</span>`
         + `<div class="btn-row">${btn('Fotoğraftan ekle', 'A.vAdd()', 'primary', 'upload')}</div><button class="v-link tap" onclick="A.vManual(${y},${m})">Elle doldur</button></div></div>`;
       return h;
     }
     const sm = summary(y, m);
     h += `<div class="card v-calcard">${calGrid(y, m, rec.cells, { flags: (d) => (rec.edited && rec.edited[d] ? '<em class="ed"></em>' : '') + (rec.fm && rec.fm[d] ? '<em class="fmb">FM</em>' : '') + (V().swaps.some((x) => x.ym === ymKey(y, m) && x.d === d) ? '<em class="swp"></em>' : '') })}`
-      + `<div class="v-count"><span><b>${sm.g}</b> gündüz</span><span><b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> izinli</span>${sm.izin + sm.none ? `<span><b>${sm.izin + sm.none}</b> diğer</span>` : ''}</div></div>`;
-    // Maaş hesabı
+      + `<div class="v-count"><span class="c-g">${ic('sun')}<b>${sm.g}</b> gündüz</span><span class="c-n">${ic('moon')}<b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> boş gün</span>${sm.izin ? `<span><b>${sm.izin}</b> yıllık izin</span>` : ''}${sm.none ? `<span><b>${sm.none}</b> diğer</span>` : ''}</div></div>`;
+    // Maaş: Hesapla sayfasındaki rakamın aynısı
     const P = projection(y, m);
-    const c = X.draftOf(y, m); // o ayın kendi hesabı (Hesapla sayfasında başka ay açık olsa da)
-    const auto = !!V().autoApply;
-    const inSync = !!c && c.shifts === P.sg.shifts && c.izin === P.sg.izin && r2(c.bayram || 0) === r2(P.sg.bayram);
-    if (!inSync && auto) setTimeout(() => autoSync(false), 0);
-    h += secH('Maaş hesabı', `<em>${esc(AYLAR[m - 1])}</em>`) + card(
-      row({ icon: 'wallet', color: 'green', title: `Tahmini net ${tl(P.T.final)} ₺`, sub: `${P.sg.shifts} vardiya${P.sg.izin ? ` · ${P.sg.izin} gün izin` : ''}${P.sg.bayram ? ` · ${num(P.sg.bayram)} sa bayram` : ''} ile hesaplandı` }),
-      inSync ? row({ icon: 'check', color: 'teal', title: 'Vardiya Çizelgesinden Aktarıldı', sub: 'Değerleri Hesapla sayfasından istediğin zaman değiştirebilirsin', act: `A.vGoCalc(${y},${m})` })
-        : auto && c ? row({ icon: 'edit', color: 'gold', title: 'Elle değiştirdiğin değerler duruyor', sub: `Hesapta ${c.shifts} vardiya · ${c.izin} izin · ${num(c.bayram || 0)} sa bayram. İstersen çizelgedekini aktar`, act: `A.vApply(${y},${m})`, trail: '<span class="v-go">Aktar</span>' })
-        : row({ icon: 'upload', color: 'blue', title: 'Maaş hesabına aktar', sub: c ? `Hesapla sayfasında şu an ${c.shifts} vardiya · ${c.izin} izin · ${num(c.bayram || 0)} sa bayram` : 'Aktarmadan önce değerleri düzeltebilirsin', act: `A.vApply(${y},${m})`, trail: '<span class="v-go">Aktar</span>' }),
-      ...(sm.hol.length ? [row({ icon: 'star', color: 'gold', title: `Bayram mesaisi ${num(sm.bayram)} saat`, sub: sm.hol.map((x) => `${x.d} ${AYLAR[m - 1].slice(0, 3)} ${def(x.code).t.toLocaleLowerCase('tr-TR')} ${num(x.h)} sa`).join(' · '), act: `A.vBayram(${y},${m})` })] : []),
+    if (P.elle || !X.draftOf(y, m)) setTimeout(() => autoSync(false), 0);
+    h += '<div class="gap"></div>' + card(
+      row({ lead: `<span class="tile green hi">${ic('wallet')}</span>`, title: `${tl(P.T.final)} ₺`, sub: `${AYLAR[m - 1]} tahmini net${P.elle ? ' · elle değiştirildi' : ''}`, act: `A.vGoCalc(${y},${m})`, cls: 'v-pay' }),
+      ...(sm.hol.length ? [row({ icon: 'star', color: 'gold', title: `Bayram mesaisi ${num(sm.bayram)} saat`, act: `A.vBayram(${y},${m})` })] : []),
     );
     // Bugün çalışacağın ekip
     const tm = teamOn(now.getFullYear(), now.getMonth() + 1, now.getDate());
-    if (tm) h += secH('Bugün Çalışacağın Ekip', `<em>${esc(label(tm.code))}</em>`) + card(`<div class="v-team"><div>${tm.list.length ? tm.list.map((p) => `<span>${esc(p.n)}${p.c !== tm.code ? ` <em>${p.c === '3' ? '07–17' : esc(p.c)}</em>` : ''}</span>`).join('') : '<span class="none">Aynı saatlerde başka kimse yok</span>'}</div></div>`
-      + (rec.team && rec.team.length ? row({ icon: 'person', color: 'purple', title: 'Bütün ekip', sub: 'Herhangi bir günde kimler gündüz, kimler gecede', act: `A.push('v_team','${ymKey(y, m)}')` }) : ''));
+    if (tm) h += secH('Bugün çalışacağın ekip', `<em>${esc(label(tm.code))}</em>`) + card(`<div class="v-team"><div>${tm.list.length ? tm.list.map((p) => `<span>${esc(p.n)}${p.c !== tm.code ? ` <em>${p.c === '3' ? '07–17' : esc(p.c)}</em>` : ''}</span>`).join('') : '<span class="none">Aynı saatlerde başka kimse yok</span>'}</div></div>`);
     // Araçlar
-    h += secH('Araçlar') + card(
-      row({ icon: 'event', color: 'blue', title: 'Çizelge', sub: `Fotoğraf ve herkesin vardiya tablosu${rec.photo ? ` · ${new Date(rec.photo.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} tarihinde eklendi` : ''}`, act: `A.push('v_chart','${ymKey(y, m)}')` }),
-      ...(!tm && rec.team && rec.team.length ? [row({ icon: 'person', color: 'purple', title: 'Ekip', sub: `${rec.team.length} kişi · herhangi bir günde kimler çalışıyor`, act: `A.push('v_team','${ymKey(y, m)}')` })] : []),
-      ...(rec.team && rec.team.length ? [
-        row({ icon: 'reset', color: 'orange', title: 'Takas için uygun kişi', sub: 'Vardiyanı kiminle değişebilirsin?', act: `A.push('v_swap','${ymKey(y, m)}')` }),
-        row({ icon: 'trend', color: 'purple', title: 'Kim kaç gün çalıştı', sub: 'Aylık ve yıllık gündüz / gece sayıları', act: `A.push('v_stats','${ymKey(y, m)}')` })] : []),
-      row({ icon: 'date', color: 'teal', title: 'Takvime aktar', sub: 'Vardiyaları telefonun takvimine ekle', act: `A.vIcs(${y},${m})` }),
-      row({ icon: 'share', color: 'blue', title: 'Paylaş', sub: 'Aylık vardiyanı resim ya da yazı olarak gönder', act: `A.vShare(${y},${m})` }),
-      row({ icon: 'schedule', color: 'gold', title: 'Bildirim ve alarm', sub: V().notif.on || V().notif.alarmOn ? [V().notif.on ? 'Bildirim açık' : '', V().notif.alarmOn ? 'Alarm açık' : ''].filter(Boolean).join(' · ') : 'Kapalı', act: "A.push('v_notif')" }),
-      row({ icon: 'beach', color: 'green', title: 'İzin bakiyesi ve döküm', sub: leaveSub(), act: "A.push('v_leave')" }),
-      row({ icon: 'history', color: 'gray', title: 'Değişiklikler ve takaslar', sub: `${V().log.filter((x) => x.ym === ymKey(y, m)).length} kayıt · ${V().swaps.filter((x) => x.ym === ymKey(y, m)).length} takas`, act: "A.push('v_log')" }),
-    );
-    h += secH('Kalan yıllık iznim') + leaveCard(true);
+    const k = ymKey(y, m), lb = leaveBalance();
+    const T4 = [['event', 'Çizelge', `A.push('v_chart','${k}')`, 'blue'], ...(rec.team && rec.team.length ? [['person', 'Ekip', `A.push('v_team','${k}')`, 'purple']] : []),
+      ['beach', lb ? `${lb.left} gün izin` : 'Yıllık izin', "A.push('v_leave')", 'green'], ['share', 'Paylaş', `A.vExport(${y},${m})`, 'teal']];
+    h += `<div class="qa v-qa n${T4.length}">${T4.map(([i, t, a, c]) => `<button class="qa-b tap" onclick="${a}">${tile(i, c)}<span>${esc(t)}</span></button>`).join('')}</div>`;
     if (!C.hasDini(y)) h += `<p class="foot">${y} yılının dini bayram tarihleri uygulamada yok.</p>`;
     else if (C.diniTahmin(y) && Object.values(C.holidays(y)).some((q) => q.m === m && /Ramazan|Kurban/.test(q.t))) h += `<p class="foot">${y} dini bayram tarihleri önceden hesaplandı; Diyanet takvimi açıklanınca bir gün değişebilir.</p>`;
-    return h + `<p class="foot">Güne dokunarak kodunu değiştirebilir, takas ya da not ekleyebilirsin. Liste değişirse + ile yeni fotoğrafı ekle.</p>`;
+    return h;
   }
   const overlaps = (a, b) => { const ta = times(a), tb = times(b); return !!(ta && tb && ta.s < tb.e && tb.s < ta.e); };
   const isMe = (n) => { const me = myName(); return !!(me && C.nameScore(me, String(n).split(/\s+/).map((w) => C.up(w).replace(/[^A-Z]/g, '')).filter(Boolean)) >= 0.72); };
@@ -556,10 +544,6 @@ function VARDIYA(X) {
     return { base, carry, extra, total, prior, inApp: days.length, past, planned, days, used, left: Math.max(0, total - used), over: Math.max(0, used - total), start: P.start, end: P.end, key: P.key, seniority: seniority(), auto: L.mode === 'auto' };
   }
   const fmtD = (dt) => dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-  function leaveSub() {
-    const b = leaveBalance();
-    return b ? `${b.left} gün kaldı · ${fmtD(b.end)} tarihinde yenilenir` : 'Hakkını ve yenilenme tarihini gir, kalan hesaplansın';
-  }
   // Kalan iznin halka göstergesi (yalnız ekranda; hesapla ilgisi yok)
   function leaveRing(B, size = 116) {
     const pct = B.total > 0 ? Math.min(1, B.used / B.total) : 0;
@@ -2240,27 +2224,14 @@ function VARDIYA(X) {
   }
 
   // =================== AYARLAR VE ALT SAYFALAR ===================
-  function setView() {
-    const v = V();
-    const { y, m } = curYm();
-    return topBar('Vardiya ayarları', { back: true })
-      + card(
-        row({ icon: 'person', color: 'gold', title: 'Çizelgedeki adın', sub: myName() || 'Ayarlanmadı', act: 'A.vName()' }),
-        row({ icon: 'schedule', color: 'blue', title: 'Bildirim ve alarm', sub: v.notif.on || v.notif.alarmOn ? [v.notif.on ? 'Bildirim açık' : '', v.notif.alarmOn ? 'Alarm açık' : ''].filter(Boolean).join(' · ') : 'Kapalı', act: "A.push('v_notif')" }),
-        row({ icon: 'tune', color: 'teal', title: 'Kodlar ve vardiya saatleri', sub: '1 · 2 · 3 · OFF · Yİ · DR · Üİ · Öİ', act: "A.push('v_codes')" }),
-        row({ icon: 'edit', color: 'blue', title: 'Fotoğrafı eklerken kırp', sub: 'Çektiğin ya da seçtiğin fotoğrafı okumadan önce kırpma ekranı açılır', trail: toggle(!!v.crop, 'A.vCrop(this.checked)') }),
-        row({ icon: 'upload', color: 'green', title: 'Maaş hesabına otomatik aktar', sub: v.autoApply ? 'Açık: çizelge değişince o ayın hesabı kendiliğinden güncellenir (elle değiştirdiğin değerlere dokunulmaz)' : 'Kapalı: “Aktar” düğmesiyle elle aktarırsın', trail: toggle(!!v.autoApply, 'A.vAuto(this.checked)') }),
-      )
-      + card(
-        row({ icon: 'beach', color: 'green', title: 'İzin bakiyesi ve döküm', sub: leaveSub(), act: "A.push('v_leave')" }),
-        row({ icon: 'history', color: 'gray', title: 'Değişiklikler ve takaslar', sub: `${v.log.length} kayıt · ${v.swaps.length} takas`, act: "A.push('v_log')" }),
-      )
-      + secH(ymLabel(y, m)) + card(
-        row({ icon: 'edit', color: 'blue', title: 'Elle doldur', sub: 'Tekrarlayan düzenle ayı doldur', act: `A.vManual(${y},${m})` }),
-        row({ icon: 'del', color: 'red', title: 'Bu ayın çizelgesini sil', sub: 'Maaş hesabındaki değerler silinmez', act: `A.vDelMonth(${y},${m})`, cls: 'danger' }),
-      )
-      + '<p class="foot">Vardiya bilgileri yalnızca bu telefonda saklanır ve “Verileri yedekle” dosyasına dahil edilir.</p>';
-  }
+  // Ayarlar sekmesindeki vardiya satırları (ayrı bir vardiya ayarları sayfası yok)
+  const notifSub = () => { const n = V().notif; return n.on || n.alarmOn ? [n.on ? 'Bildirim açık' : '', n.alarmOn ? 'Alarm açık' : ''].filter(Boolean).join(' · ') : 'Kapalı'; };
+  const setRows = () => [
+    row({ icon: 'person', color: 'gold', title: 'Çizelgedeki adın', sub: myName() || 'Ayarlanmadı', act: 'A.vName()' }),
+    row({ icon: 'tune', color: 'teal', title: 'Kodlar ve vardiya saatleri', act: "A.push('v_codes')" }),
+    row({ icon: 'edit', color: 'blue', title: 'Fotoğrafı eklerken kırp', trail: toggle(!!V().crop, 'A.vCrop(this.checked)') }),
+    row({ icon: 'history', color: 'gray', title: 'Değişiklikler ve takaslar', act: "A.push('v_log')" }),
+  ];
   const COLORS = [['day', 'Sarı'], ['night', 'Lacivert'], ['mid', 'Yeşil'], ['leave', 'Açık yeşil'], ['sick', 'Kırmızı'], ['unpaid', 'Turuncu'], ['other', 'Mor'], ['off', 'Gri']];
   function usedDays(k) { let n = 0; for (const r of Object.values(V().months)) for (const c of Object.values(r.cells)) if (c === k) n++; return n; }
   function codesView() {
@@ -2465,8 +2436,9 @@ function VARDIYA(X) {
     const dt = new Date(p.y, p.m - 1, d);
     const hol = C.holidays(p.y)[`${p.m}-${d}`];
     let h = topBar(`${d} ${AYLAR[p.m - 1]} ${DAYS[dt.getDay()]}`, { back: true, over: `${ymLabel(p.y, p.m)} · ekip` });
+    h += `<div class="v-two"><button class="tap" onclick="A.push('v_swap','${ym}')">${ic('reset')}Takas bul</button><button class="tap" onclick="A.push('v_stats','${ym}')">${ic('trend')}Kim kaç gün çalıştı</button></div>`;
     h += `<div class="v-tdays" id="v_tdays">${Array.from({ length: N0 }, (_, i) => { const x = new Date(p.y, p.m - 1, i + 1); const mine = r.cells[i + 1]; return `<button class="tap${i + 1 === d ? ' on' : ''}${(x.getDay() + 6) % 7 >= 5 ? ' we' : ''}" onclick="A.vTeamDay(${i + 1})"><em>${DSH[(x.getDay() + 6) % 7]}</em><b>${i + 1}</b>${mine ? `<i class="${codeCls(mine)}"></i>` : '<i></i>'}</button>`; }).join('')}</div>`;
-    h += `<div class="v-tsum"><div class="k-day"><b>${G.day.length}</b><span>Gündüz</span></div><div class="k-night"><b>${G.night.length}</b><span>Gece</span></div><div class="k-off"><b>${G.off.length}</b><span>İzinli</span></div>${G.other.length ? `<div class="k-leave"><b>${G.other.length}</b><span>Diğer</span></div>` : ''}</div>`;
+    h += `<div class="v-tsum"><div class="k-day"><b>${G.day.length}</b><span>Gündüz</span></div><div class="k-night"><b>${G.night.length}</b><span>Gece</span></div><div class="k-off"><b>${G.off.length}</b><span>Boş gün</span></div>${G.other.length ? `<div class="k-leave"><b>${G.other.length}</b><span>Diğer</span></div>` : ''}</div>`;
     if (hol) h += `<p class="v-hol solo">${ic('star')}${esc(hol.t)}${hol.k === 'h' ? ' (13:00’ten sonra)' : ''}</p>`;
     const sec = (title, sub0, list) => {
       if (!list.length) return '';
@@ -2477,7 +2449,7 @@ function VARDIYA(X) {
       }).join('');
       return secH(title, `<em>${list.length} kişi${sub0 ? ' · ' + sub0 : ''}</em>`) + `<div class="card v-tlist">${rows}</div>`;
     };
-    h += sec('Gündüz', '1 ve 3', G.day) + sec('Gece', '2', G.night) + sec('İzinli', '', G.off) + sec('Diğer', 'izin / rapor', G.other);
+    h += sec('Gündüz', '1 ve 3', G.day) + sec('Gece', '2', G.night) + sec('Boş gün', '', G.off) + sec('Diğer', 'izin / rapor', G.other);
     setTimeout(() => { const el = document.querySelector('#v_tdays .on'); if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
     return h + '<p class="foot">Gündüze 1, OR (oryantasyon) ve 3 (07:00–17:00), geceye 2 kodlu çalışanlar sayılır. 24 saat (1+2) çalışan iki listede de, kendi saatleriyle görünür. Güvenlik müdürü bu listede gösterilmez, çizelge tablosunda görünür.</p>';
   }
@@ -2591,7 +2563,6 @@ function VARDIYA(X) {
     if (v === 'v_swap') return swapView(arg);
     if (v === 'v_stats') return statsView(arg);
     if (v === 'v_review') return reviewView();
-    if (v === 'v_set') return setView();
     if (v === 'v_codes') return codesView();
     if (v === 'v_notif') return notifView();
     if (v === 'v_log') return logView();
@@ -2606,9 +2577,9 @@ function VARDIYA(X) {
     const c = X.calc();
     if (!monthOf(c.year, c.month)) return '';
     const sg = suggest(c.year, c.month);
-    const ok = c.shifts === sg.shifts && c.izin === sg.izin && r2(c.bayram || 0) === r2(sg.bayram);
-    if (!ok && V().autoApply) setTimeout(() => autoSync(false), 0);
-    return `<button class="v-ban tap${ok ? ' ok' : ''}" onclick="${ok ? "A.tab('shift')" : `A.vApply(${c.year},${c.month})`}">${ic(ok ? 'check' : 'event')}<span><b>${ok ? 'Vardiya Çizelgesinden Aktarıldı' : V().autoApply ? 'Elle değiştirildi · çizelgede:' : 'Vardiya çizelgesinden aktar'}</b><em>${sg.shifts} vardiya · ${sg.izin} izin${sg.bayram ? ` · ${num(sg.bayram)} sa bayram` : ''}</em></span>${ok ? '' : `<i>Aktar</i>`}</button>`;
+    if (c.shifts === sg.shifts && c.izin === sg.izin && r2(c.bayram || 0) === r2(sg.bayram)) return '';
+    setTimeout(() => autoSync(false), 0);
+    return `<button class="v-ban tap" onclick="A.vBack(${c.year},${c.month})"><span>Elle değiştirildi</span><i>${ic('reset')}Çizelgeye dön</i></button>`;
   }
 
   // Aylık vardiyayı resim olarak çiz (paylaşmak için)
@@ -2843,25 +2814,19 @@ function VARDIYA(X) {
       ui.imp = null; ui.ym = k;
       save();
       X.popAll();
-      const sg = suggest(I.y, I.m), dc = X.draftOf(I.y, I.m), done = !!V().autoApply && !!dc && dc.shifts === sg.shifts && dc.izin === sg.izin && r2(dc.bayram || 0) === r2(sg.bayram);
-      const msg = old ? (items.length ? `${items.length} gün güncellendi` : 'Değişiklik yok') : `${AYLAR[I.m - 1]} çizelgesi kaydedildi`;
-      if (done) snack(`${msg} · maaş hesabına aktarıldı`, null, null, 'check'); else snack(msg, 'Hesaba aktar', () => act.vApply(I.y, I.m), 'check');
+      snack(old ? (items.length ? `${items.length} gün güncellendi` : 'Değişiklik yok') : `${AYLAR[I.m - 1]} çizelgesi kaydedildi`, null, null, 'check');
     },
     vGoCalc(y, m) { const c = X.calc(); if (c.year !== y || c.month !== m) window.A.setMonth(y, m); window.A.tab('calc'); },
-    async vApply(y, m) {
-      const sg = suggest(y, m);
-      const c = X.calc();
-      const same = c.year === y && c.month === m;
-      const fld = (id, l, v, u, sub) => `<label class="field"><span class="f-l">${esc(l)}${sub ? ` <em class="v-was">${esc(sub)}</em>` : ''}</span><span class="inp"><input id="${id}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${esc(num(v))}"><em>${esc(u)}</em></span></label>`;
-      const r = await sheet({ icon: 'upload', color: 'blue', title: `${AYLAR[m - 1]} ${y} · maaş hesabına aktar`, text: 'Çizelgeden önerilen değerler aşağıda. Yanlışsa şimdi düzelt; aktardıktan sonra da Hesapla sayfasından değiştirebilirsin.',
-        content: fld('va_s', 'Çalıştığın gün (vardiya)', sg.shifts, 'gün', same ? `şu an ${c.shifts}` : '') + fld('va_i', 'Yıllık izin', sg.izin, 'gün', same ? `şu an ${c.izin}` : '') + fld('va_b', 'Bayram mesaisi', sg.bayram, 'saat', same ? `şu an ${num(c.bayram || 0)}` : '')
-          + (sg.s.none ? `<p class="hint">${sg.s.none} gün (rapor, ücretsiz izin vb.) hesaba katılmadı.</p>` : '') + '<div class="err"></div>',
-        actions: [CANCEL, { t: 'Aktar', v: 1, primary: true }],
-        validate: (box) => { for (const id of ['va_s', 'va_i', 'va_b']) { const v = X.parseNum(box.querySelector('#' + id).value || '0'); if (Number.isNaN(v) || v < 0) return 'Geçerli bir sayı yaz.'; } return null; } });
-      if (r.v !== 1) return;
-      const g = (id) => r2(X.parseNum(r.box.querySelector('#' + id).value || '0'));
-      const v = { shifts: Math.round(g('va_s')), izin: g('va_i'), bayram: g('va_b') }, oneri = { shifts: sg.shifts, izin: sg.izin, bayram: r2(sg.bayram) };
-      X.applyToCalc(y, m, { ...v, want: v.shifts === oneri.shifts && v.izin === oneri.izin && v.bayram === oneri.bayram ? JSON.stringify(oneri) : null });
+    // Elle değiştirilen ayı çizelgedeki sayılara döndür (ek mesai, kesinti ve yatan maaş kalır)
+    vBack(y, m) {
+      const k = ymKey(y, m); let once = null;
+      X.withMonth(y, m, (c) => { once = { shifts: c.shifts, izin: c.izin, bayram: c.bayram, auto: c.auto }; autoBusy = true; try { autoOne(c, k, true); } finally { autoBusy = false; } });
+      haptic(); X.rerender();
+      snack('Çizelgedeki değerlere dönüldü', 'Geri al', () => { X.withMonth(y, m, (c) => { Object.assign(c, once); X.saveDraft(); }); X.rerender(); }, 'reset');
+    },
+    async vMore(el, y, m) {
+      const i = await X.menu(el, [{ t: 'Elle doldur', icon: 'edit' }, { t: `${AYLAR[m - 1]} çizelgesini sil`, icon: 'del', danger: true }]);
+      if (i === 0) act.vManual(y, m); else if (i === 1) act.vDelMonth(y, m);
     },
     async vManual(y, m) {
       const t = await sheet({ icon: 'edit', color: 'blue', title: `${AYLAR[m - 1]} ${y} · elle doldur`, text: 'Tekrarlayan düzenini boşlukla yaz ve ayın 1’inde hangi sıradan başladığını seç. Sonra günleri tek tek düzeltebilirsin.',
@@ -3016,7 +2981,6 @@ function VARDIYA(X) {
       save(); X.rerender();
     },
     vCrop(on) { V().crop = on; save(); X.rerender(); },
-    vAuto(on) { V().autoApply = on; X.persist(); autoSync(true); X.rerender(); },
     vLogDel(i) { V().log.splice(i, 1); save(); X.rerender(); },
     async vLogClear() {
       if (!(await confirmS('Geçmiş temizlensin mi?', 'Bütün değişiklik ve takas kayıtları silinir. Takvimdeki vardiyalar değişmez.', 'Temizle', true, 'del'))) return;
@@ -3044,7 +3008,7 @@ function VARDIYA(X) {
         + '\n\nVardiyanın başladığı günün tatil saatleri sayılır. Vardiya tamamen tatildeyse 1 saat, kısmen denk geliyorsa yarım saat yemek molası düşülür. 31 Aralık sayılmaz.', 'star', 'gold');
     },
     async vExport(y, m) {
-      const v = await pickS({ title: 'Takvime aktar ya da paylaş', options: [{ v: 'ics', t: 'Telefonun takvimine ekle' }, { v: 'img', t: 'Resim olarak paylaş' }, { v: 'gal', t: 'Resmi galeriye kaydet' }, { v: 'txt', t: 'Yazı olarak paylaş' }] });
+      const v = await pickS({ title: 'Paylaş', options: [{ v: 'ics', t: 'Telefonun takvimine ekle' }, { v: 'img', t: 'Resim olarak paylaş' }, { v: 'gal', t: 'Resmi galeriye kaydet' }, { v: 'txt', t: 'Yazı olarak paylaş' }] });
       if (v === 'ics') act.vIcs(y, m); else if (v) act.vShare(y, m, v);
     },
     async vEve() {
@@ -3167,5 +3131,5 @@ function VARDIYA(X) {
     window.__openShift = () => { try { X.goTab('shift'); } catch (e) {} };
   }
 
-  return { view, sub, calcBanner, boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
+  return { view, sub, calcBanner, setRows, notifSub, hasSheet: (y, m) => !!monthOf(y, m), autoSync: () => autoSync(false), boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
 }
