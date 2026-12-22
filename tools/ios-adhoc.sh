@@ -13,6 +13,10 @@ security set-key-partition-list -S apple-tool:,apple: -s -k "$P" "$K" > /dev/nul
 security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
 ID=$(security find-identity -v -p codesigning "$K" | awk '/[0-9]\)/{print $2; exit}'); test -n "$ID" || { security find-identity -p codesigning "$K" | sed 's/"[^"]*"//'; echo "::error::Geçerli imza kimliği bulunamadı"; exit 1; }
 W="$RUNNER_TEMP/adhoc"; rm -rf "$W"; mkdir -p "$W/Payload"; cp -R "$APP" "$W/Payload/"; X="$W/Payload/$(basename "$APP")"
+# widget ile ortak anahtar zinciri grubu ve uygulama içi güncelleme işareti (imzadan önce yazılır)
+O="$TEAM_ID.com.mglabs.maashesapla"
+for Q in "$X" "$X/PlugIns/VardiyaWidget.appex"; do /usr/libexec/PlistBuddy -c "Add :MGOrtakGrup string $O" "$Q/Info.plist"; done
+/usr/libexec/PlistBuddy -c "Add :MGDagitim string adhoc" "$X/Info.plist"
 imzala() { # paket profil kimlik
   cp "$2" "$1/embedded.mobileprovision"
   local GX=""; [ "${GRUP_VAR:-0}" = 1 ] && GX="<key>com.apple.security.application-groups</key><array><string>$G</string></array>"
@@ -23,6 +27,7 @@ imzala() { # paket profil kimlik
 <key>application-identifier</key><string>$TEAM_ID.$3</string>
 <key>com.apple.developer.team-identifier</key><string>$TEAM_ID</string>
 <key>get-task-allow</key><false/>
+<key>keychain-access-groups</key><array><string>$O</string></array>
 $GX
 </dict></plist>
 Y
@@ -37,6 +42,8 @@ for Q in "$X" "$X/PlugIns/VardiyaWidget.appex"; do
   security cms -D -i "$Q/embedded.mobileprovision" > "$W/p.plist"
   N=$(plutil -extract ProvisionedDevices raw -o - "$W/p.plist"); test "$N" -ge "$CIHAZ"
   A=$(plutil -extract Entitlements.application-identifier raw -o - "$W/p.plist"); test "$A" = "$TEAM_ID.$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$Q/Info.plist")"
+  plutil -extract Entitlements.keychain-access-groups xml1 -o - "$W/p.plist" | grep -qF "$TEAM_ID."
+  codesign -d --entitlements - --xml "$Q" 2>/dev/null | grep -qF "$O"
   plutil -extract DeveloperCertificates.0 raw -o - "$W/p.plist" | base64 -d | cmp - "$RUNNER_TEMP/imza.cer"
   echo "$(basename "$Q"): $N telefon, bitiş $(plutil -extract ExpirationDate raw -o - "$W/p.plist")"
 done

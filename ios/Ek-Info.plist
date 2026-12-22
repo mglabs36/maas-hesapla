@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Siri'de uygulamanın takma adları: "Yarın vardiyam var mı", "Yarın izinli miyim", "Bu ay maaşım ne kadar" -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict><key>INAlternativeAppName</key><string>Vardiyam</string></dict>
+		<dict><key>INAlternativeAppName</key><string>İzinli</string></dict>
+		<dict><key>INAlternativeAppName</key><string>Maaşım</string></dict>
+	</array>
+</dict>
+</plist>

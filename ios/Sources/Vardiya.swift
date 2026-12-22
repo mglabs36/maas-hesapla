@@ -31,6 +31,9 @@ enum VardiyaStore {
     static func save(_ json: String) {
         UserDefaults.standard.set(json, forKey: key)
         shared?.set(json, forKey: key)
+        // widget yalnız günleri kullanır; bildirim metinleri ortak kasaya yazılmaz
+        if let d = json.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let g = o["days"],
+           let k = try? JSONSerialization.data(withJSONObject: ["days": g]), let t = String(data: k, encoding: .utf8) { OrtakKasa.yaz(key, t) }
         #if canImport(WidgetKit)
         if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
         #endif
@@ -40,28 +43,6 @@ enum VardiyaStore {
         let s = shared?.string(forKey: key) ?? UserDefaults.standard.string(forKey: key)
         guard let d = s?.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         return o
-    }
-
-    // Siri için: "Yarın gece vardiyan var, 19:00–07:00"
-    static func describe(dayOffset: Int) -> String {
-        let cal = Calendar.current
-        guard let target = cal.date(byAdding: .day, value: dayOffset, to: Date()) else { return "Tarih hesaplanamadı." }
-        let f = DateFormatter(); f.locale = Locale(identifier: "tr_TR"); f.dateFormat = "yyyy-MM-dd"
-        let key = f.string(from: target)
-        let word = dayOffset == 0 ? "Bugün" : dayOffset == 1 ? "Yarın" : key
-        guard let plan = load(), let days = plan["days"] as? [[String: Any]] else {
-            return "Henüz vardiya çizelgesi eklenmemiş. MG Security PRO’da Vardiya sekmesinden çizelgeni ekle."
-        }
-        guard let d = days.first(where: { ($0["date"] as? String) == key }), let code = d["code"] as? String, !code.isEmpty else {
-            return "\(word) için çizelgede bir kayıt yok."
-        }
-        let t = (d["t"] as? String) ?? code
-        let kind = (d["kind"] as? String) ?? ""
-        if kind == "shift", let s = d["start"] as? Double, let e = d["end"] as? Double, s > 0 {
-            let h = DateFormatter(); h.dateFormat = "HH:mm"
-            return "\(word) \(t.lowercased(with: Locale(identifier: "tr_TR"))) vardiyan var, \(h.string(from: Date(timeIntervalSince1970: s / 1000)))–\(h.string(from: Date(timeIntervalSince1970: e / 1000)))."
-        }
-        return "\(word): \(t)."
     }
 }
 
@@ -79,7 +60,7 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
     static let sounds: [(String, String)] = [("default", "iPhone alarm sesi"), ("siren", "Siren (en yüksek)"), ("klasik", "Klasik (yüksek)"), ("zil", "Zil (yüksek)"), ("dijital", "Dijital"), ("can", "Çan"), ("melodi", "Melodi"), ("yumusak", "Yumuşak")]
     static var capsJSON: String {
         let s = sounds.map { "{\"id\":\"\($0.0)\",\"t\":\"\($0.1)\"}" }.joined(separator: ",")
-        return "{\"ocr\":true,\"notif\":true,\"alarm\":\"\(alarmKind)\",\"widget\":true,\"siri\":true,\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"sounds\":[\(s)]}"
+        return "{\"ocr\":true,\"notif\":true,\"alarm\":\"\(alarmKind)\",\"widget\":true,\"siri\":true,\"update\":\(Guncelleme.acik),\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"sounds\":[\(s)]}"
     }
     private var pickOnly = false
     private var player: AVAudioPlayerLike?

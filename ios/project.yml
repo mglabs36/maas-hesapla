@@ -25,6 +25,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.mglabs.maashesapla.ios
         PRODUCT_NAME: MaasHesapla
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Ek-Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: "MG Security PRO"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

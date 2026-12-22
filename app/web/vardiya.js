@@ -211,7 +211,7 @@ function VARDIYA(X) {
       }
     }
     notifs.sort((a, b) => a.at - b.at); alarms.sort((a, b) => a.at - b.at);
-    for (let k = -1; k < 21; k++) {
+    for (let k = -1; k < 45; k++) {
       const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
       const code = cellOf(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
       const d0 = code ? def(code) : null;
@@ -221,11 +221,29 @@ function VARDIYA(X) {
     }
     return { v: 1, name: myName(), updated: Date.now(), notifs: [...notifs.filter((x) => !keep.includes(x)).slice(0, 56 - keep.length), ...keep].sort((a, b) => a.at - b.at), alarms: alarms.slice(0, 40), days, snooze: n.snooze || 0, sound: n.alarmSound.id || 'default' };
   }
+  // Siri'nin sorulara cevap verebilmesi için özet (yalnız telefonda saklanır; app/web/siri.js okur)
+  function siriData() {
+    const now = new Date(), days = {}, team = {}, hol = {}, defs = {}, pay = {};
+    for (const k of Object.keys(V().months)) { const c = V().months[k].cells; for (const d of Object.keys(c)) if (c[d]) { days[`${k}-${p2(+d)}`] = c[d]; defs[c[d]] = 1; } }
+    for (let k = -1; k < 62; k++) {
+      const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), y = dt.getFullYear(), m = dt.getMonth() + 1, d = dt.getDate(), r = monthOf(y, m);
+      if (!r || !r.team) continue;
+      const mine = r.cells[d];
+      team[`${y}-${p2(m)}-${p2(d)}`] = r.team.filter((p) => p.c && p.c[d] && !isMe(p.n)).map((p) => { defs[p.c[d]] = 1; return [titleCase(p.n), p.c[d], !!(mine && !p.boss && def(mine).kind === 'shift' && overlaps(mine, p.c[d]))]; });
+    }
+    for (const k of Object.keys(defs)) { const x = def(k); defs[k] = { t: x.t, kind: x.kind, s: x.s || '', e: x.e || '', n: x.n || 1, parts: x.parts || null }; }
+    for (const y of [now.getFullYear(), now.getFullYear() + 1]) { const H = C.holidays(y); for (const k of Object.keys(H)) hol[`${y}-${p2(H[k].m)}-${p2(H[k].d)}`] = H[k].t; }
+    // maaş: kaydedilmiş aylar olduğu gibi, çizelgesi olan diğer aylar çizelgeden tahmin
+    for (const k of Object.keys(V().months)) { const p = ymParse(k); try { pay[k] = r2(projection(p.y, p.m).T.final); } catch (e) { /* o ay atlanır */ } }
+    for (const h of db.history || []) { const m = /^(\S+) (\d{4})$/.exec(h.title || ''), i = m ? AYLAR.indexOf(m[1]) : -1; if (i >= 0 && Number.isFinite(h.total)) pay[`${m[2]}-${p2(i + 1)}`] = h.total; }
+    let leave = null; try { const b = leaveBalance(); if (b) leave = { left: b.left, total: b.total, used: b.used, end: b.end.getTime() }; } catch (e) { /* izin ayarlanmamış */ }
+    return { v: 1, days, defs, team, hol, leave, pay };
+  }
   let syncT = null;
   function sync() {
     if (!N || typeof N.vardiyaSync !== 'function') return;
     clearTimeout(syncT);
-    syncT = setTimeout(() => { try { nat('vardiyaSync', JSON.stringify(plan())); } catch (e) {} }, 250);
+    syncT = setTimeout(() => { try { nat('vardiyaSync', JSON.stringify(plan())); } catch (e) {} if (typeof N.siriSync === 'function') try { nat('siriSync', JSON.stringify(siriData())); } catch (e) {} }, 250);
   }
 
   // ----- Ortak parçalar -----
@@ -3121,10 +3139,10 @@ function VARDIYA(X) {
     V();
     sync();
     setTimeout(() => autoSync(false), 0);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); else if (N && typeof N.siriSync === 'function') try { nat('siriSync', JSON.stringify(siriData())); } catch (e) { /* */ } });
     // Siri / widget gibi yerlerden "vardiya sekmesini aç" isteği
     window.__openShift = () => { try { X.goTab('shift'); } catch (e) {} };
   }
 
-  return { view, sub, calcBanner, boot, actions: act, sync, plan, summary, suggest, V, _t: { C, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
+  return { view, sub, calcBanner, boot, actions: act, sync, plan, summary, suggest, V, _t: { C, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
 }

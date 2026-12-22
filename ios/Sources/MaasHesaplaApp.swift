@@ -45,6 +45,9 @@ struct AppWebView: UIViewRepresentable {
             loadSheetImg: function (id, ym) { post('loadSheetImg', [String(id), String(ym)]); },
             delSheetImg: function (ym) { post('delSheetImg', [String(ym)]); },
             vardiyaSync: function (json) { post('vardiyaSync', [String(json)]); },
+            siriSync: function (json) { post('siriSync', [String(json)]); },
+            updateCheck: function () { post('updateCheck', []); },
+            updateInstall: function () { post('updateInstall', []); },
             notifPerm: function () { post('notifPerm', []); },
             alarmPerm: function () { post('alarmPerm', []); },
             openCalendar: function (name, text) { post('openCalendar', [String(name), String(text)]); },
@@ -133,6 +136,13 @@ struct AppWebView: UIViewRepresentable {
                 vardiya.deletePhoto(ym: args[0])
             case "vardiyaSync" where args.count >= 1:
                 vardiya.sync(args[0])
+            case "siriSync" where args.count >= 1:
+                SiriMotor.kaydet(args[0])
+                if #available(iOS 16.0, *) { VardiyaKisayollari.updateAppShortcutParameters() }
+            case "updateCheck":
+                Guncelleme.denetle { [weak self] j in DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.__onUpdate&&window.__onUpdate(\(j))", completionHandler: nil) } }
+            case "updateInstall":
+                Guncelleme.kur()
             case "notifPerm":
                 vardiya.notifPermission()
             case "alarmPerm":

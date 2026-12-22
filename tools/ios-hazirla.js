@@ -77,7 +77,7 @@ async function api(method, path, data) {
   }
   if (!/^[A-Z0-9]{10}$/.test(team || '')) die('Takım kimliği bulunamadı.');
   // grup yalnız Apple sitesinden elle bağlanabiliyor; yoksa uygulama yine kurulur, widget veri alamaz
-  if (eksik.length) console.log(`::warning::Uygulama grubu (${GRUP}) Apple sitesinde bağlanmamış: ${eksik.join(', ')}. Widget veri gösteremez.`);
+  if (eksik.length) console.log(`Not: uygulama grubu (${GRUP}) Apple sitesinde bağlanmamış: ${eksik.join(', ')}. Widget ortak anahtar zincirini kullanır.`);
   fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nCIHAZ=${devIds.length}\nGRUP_VAR=${eksik.length ? 0 : 1}\n`);
 })().catch((e) => die('Apple bağlantısı: ' + e.message));
 

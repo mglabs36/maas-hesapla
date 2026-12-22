@@ -11,6 +11,7 @@ on:
       - "app/src/main/assets/logo.png"
       - "tools/make.js"
       - "tools/ios-*"
+      - "tools/siri-testi/**"
       - ".github/workflows/ios-ipa.yml"
   workflow_dispatch:
     inputs:
@@ -103,6 +104,9 @@ jobs:
           # OpenCV (opencv.js 4.10): tablo çizgilerini bulmak için, çizelge okurken yüklenir
           cp app/src/main/assets/opencv.js "$APP/opencv.js"
           test -s "$APP/opencv.js"
+          # Siri soru motoru
+          cp app/web/siri.js "$APP/siri.js"
+          /usr/libexec/PlistBuddy -c "Print :INAlternativeAppNames" "$APP/Info.plist"
           test -s "$APP/index.html"
           test -s "$APP/logo.png"
           # Durum çubuğu yazıları açık renkli olsun (sayfanın üst şeridi koyu)

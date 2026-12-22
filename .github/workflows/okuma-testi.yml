@@ -21,3 +21,5 @@ jobs:
         run: npm install --no-save --no-package-lock puppeteer-core@24
       - name: Çizelge okuma ve yedek hatırlatması testi
         run: node tools/okuma-testi/test.js
+      - name: Siri soru testi
+        run: node tools/siri-testi/test.js

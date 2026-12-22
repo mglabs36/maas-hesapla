@@ -866,6 +866,7 @@ function WEBAPP(core, BOOT, ROLES) {
       + fold('s_app', { icon: 'help', color: 'gold', title: 'Yardım ve hakkında', sub: 'Rehber, formüller, sürüm' },
         row({ icon: 'book', color: 'gold', title: 'Nasıl kullanılır?', sub: 'Adım adım kullanım rehberi', act: "A.push('guide')" })
         + row({ icon: 'help', color: 'blue', title: 'Nasıl hesaplanır?', sub: 'Formüller ve örnek hesaplar', act: "A.push('info')" })
+        + updRow()
         + row({ icon: 'info', color: 'gray', title: 'Hakkında', sub: 'Sürüm ve geliştirici', act: "A.push('about')" }), false)
       + fold('s_data', { icon: 'upload', color: 'teal', title: 'Veriler ve yedek', sub: `${db.history.length} kayıtlı ay · yedekle, geri yükle` },
         row({ icon: 'upload', color: 'teal', title: 'Verileri yedekle', sub: lastBackupT(), act: 'A.backup()' })
@@ -935,6 +936,30 @@ function WEBAPP(core, BOOT, ROLES) {
     return h + `<p class="foot">Ücretleri eski haline döndürmek kayıtlı aylarını değiştirmez; her ay kaydedildiği andaki ücretlerle saklanır. Son 15 değişiklik tutulur.</p>`;
   }
 
+  // ================= UYGULAMA İÇİ GÜNCELLEME (iPhone, Ad Hoc) =================
+  // Telefon kurulum sayfasından yalnız son sürüm numarasını okur; yeni sürüm varsa haber verilir, "Güncelle" Apple'ın kurulumunu başlatır
+  const canUpd = () => !!(N && typeof N.updateCheck === 'function' && (() => { try { return JSON.parse(nat('caps') || '{}').update; } catch (e) { return false; } })());
+  let upd = null, updT = 0, updAsk = false;
+  const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  function updCheck(manual) {
+    if (!canUpd() || (!manual && Date.now() - updT < 30 * 60000)) return;
+    updT = Date.now(); updAsk = !!manual; nat('updateCheck');
+  }
+  window.__onUpdate = async (r) => {
+    const o = typeof r === 'string' ? JSON.parse(r) : r, manual = updAsk; updAsk = false;
+    const cur = nat('version') || '0';
+    if (!o || !o.ok) { if (manual) snack('Güncelleme denetlenemedi. İnternet bağlantını kontrol et.', null, null, 'info'); return; }
+    upd = verCmp(o.v, cur) > 0 ? { v: o.v, not: String(o.not || '') } : null;
+    if (ui.tab === 'set' && !document.querySelector('.sheet')) rerenderKeep();
+    if (!upd) { if (manual) snack(`En güncel sürümü kullanıyorsun (${cur})`, null, null, 'check'); return; }
+    const today = new Date().toDateString();
+    if (!manual && (st.updLater === `${upd.v} ${today}` || document.querySelector('.sheet,.v-busy') || onb)) return; // aynı sürüm günde bir kez sorulur, açık pencerenin üstüne çıkılmaz
+    const s = await sheet({ icon: 'reset', color: 'blue', title: `Yeni sürüm hazır: ${upd.v}`, text: `Şu an ${cur} sürümünü kullanıyorsun. Güncelleyince kayıtların ve ayarların olduğu gibi kalır.`,
+      content: upd.not ? `<div class="v-qlist"><div><b>Yenilikler</b><span>${esc(upd.not).replace(/\n/g, '<br>')}</span></div></div>` : '', actions: [{ t: 'Sonra', v: 0 }, { t: 'Güncelle', v: 1, primary: true }] });
+    if (s.v === 1) A.updGo(); else { st.updLater = `${upd.v} ${today}`; saveSettings(); }
+  };
+  const updRow = () => (canUpd() ? row({ icon: 'reset', color: upd ? 'blue' : 'gray', title: upd ? `Yeni sürüm hazır: ${upd.v}` : 'Güncellemeleri denetle', sub: upd ? 'Dokun, uygulama içinden güncelle' : `Kullandığın sürüm ${nat('version') || ''}`, act: upd ? 'A.updGo()' : 'A.updCheck()' }) : '');
+
   // ================= HAKKINDA =================
   function aboutView() {
     const ver = nat('version') || window.__APP_VERSION || '';
@@ -943,7 +968,7 @@ function WEBAPP(core, BOOT, ROLES) {
       + `<div class="about"><img class="about-logo" src="logo.png" alt="MG Security PRO logosu"><h2>MG Security PRO</h2><span>Güvenlik Personeli Maaş ve Vardiya Yönetimi</span><span>by MGLabs · Sürüm ${esc(ver || '1.0')}</span></div>`
       + card(row({ icon: 'code', color: 'blue', title: 'Geliştirici', sub: 'Mahsun GÜNEŞ · MGLabs' }),
         row({ icon: 'info', color: 'gray', title: 'Sürüm', sub: ver || '1.0' }),
-        row({ icon: 'shield', color: 'green', title: 'Gizlilik', sub: 'Verilerin yalnızca bu telefonda saklanır. Uygulama internete bağlanmaz, hiçbir bilgi dışarı gönderilmez.' }),
+        row({ icon: 'shield', color: 'green', title: 'Gizlilik', sub: canUpd() ? 'Verilerin yalnızca bu telefonda saklanır, hiçbir bilgi dışarı gönderilmez. İnternet yalnızca yeni sürüm var mı diye bakmak için kullanılır.' : 'Verilerin yalnızca bu telefonda saklanır. Uygulama internete bağlanmaz, hiçbir bilgi dışarı gönderilmez.' }),
         row({ icon: 'book', color: 'gold', title: 'Nasıl kullanılır?', sub: 'Adım adım kullanım rehberi', act: "A.push('guide')" }),
         row({ icon: 'reset', color: 'purple', title: 'Tanıtımı yeniden göster', sub: 'İlk açılıştaki tanıtım ekranları', act: 'A.showOnb()' }))
       + secH('Uygulama hakkında')
@@ -1016,6 +1041,12 @@ function WEBAPP(core, BOOT, ROLES) {
       '<b>Ay kuralları</b>’nda 28, 29, 30 ve 31 çeken aylar için fazla mesai sınırını ve şirket ekini ayrı ayrı ayarlarsın.',
       'Kuralları değiştirmek kayıtlı aylarını değiştirmez; her ay kaydedildiği andaki kurallarla saklanır.'],
       tip: 'Yanlış bir şey değiştirdiysen “Varsayılanlara dön” ücretleri ve kuralları ilk haline getirir; kayıtların silinmez.' },
+    ...((() => { try { return JSON.parse(nat('caps') || '{}').siri; } catch (e) { return false; } })() ? [{ icon: 'help', c: 'purple', t: 'Siri’ye sorma', s: 'Vardiya, izin, ekip ve maaş', steps: [
+      'Uygulamayı güncelledikten sonra bir kez aç; Siri bilgileri buradan alır.',
+      '“Hey Siri, yarın vardiyam var mı”, “cuma izinli miyim”, “vardiyam ne zaman” ya da “bu ay maaşım ne kadar” diye sor.',
+      'Başka her şey için “Hey Siri, vardiyam soru sor” de; Siri “Ne öğrenmek istiyorsun?” deyince sorunu söyle: “Bu ay kaç gece var”, “Yarın kimlerle çalışıyorum”, “Bayramda çalışıyor muyum”.',
+      'Siri anlamazsa cümleye uygulama adını ekle: “MG Security PRO yarın var mı”.',
+    ] }] : []),
     { icon: 'upload', c: 'teal', t: 'Yedekleme ve yeni telefon', s: 'JSON yedek dosyası', steps: [
       'Kayıtların yalnızca bu telefonda durur. Uygulamayı kaldırırsan ya da telefonu sıfırlarsan silinir.',
       'Ayarlar → <b>Verileri yedekle</b>’ye dokun. <b>Dosya olarak kaydet</b>’i seçersen yedek dosyasını (örn. Maas_Hesaplama_Yedek_2026-12-06.json) telefonunda istediğin klasöre ya da Google Drive’a kaydedersin. <b>Paylaş</b> ile dosyayı WhatsApp ya da e-postayla kendine de gönderebilirsin.',
@@ -1593,6 +1624,11 @@ function WEBAPP(core, BOOT, ROLES) {
       } else if (N && typeof N.shareFile === 'function') { nat('shareFile', name, 'application/json', json); backupDone(); }
       else if (!(await webShareFile(name, json))) shareText(json);
     },
+    updCheck() { snack('Denetleniyor…', null, null, 'info'); updCheck(true); },
+    async updGo() {
+      nat('updateInstall');
+      await sheet({ icon: 'reset', color: 'blue', title: 'Güncelleme başlıyor', text: 'Birazdan iPhone “Yükle” diye soracak, Yükle’ye bas ve ana ekrana dön. Simge dolunca uygulamayı yeniden aç. Kayıtların silinmez.', actions: [{ t: 'Tamam', v: 1, primary: true }] });
+    },
     async backupRemSet() {
       const b = backupRem();
       const r = await sheet({ icon: 'schedule', color: 'gold', title: 'Yedek hatırlatması', text: 'Seçtiğin gün ve saatte “Yedek alma zamanı” bildirimi gelir. O ay yedek aldıysan bildirim gelmez.',
@@ -1757,4 +1793,6 @@ function WEBAPP(core, BOOT, ROLES) {
   }
   booting = false;
   if (VD) { try { VD.boot(); } catch (e) {} }
+  setTimeout(() => updCheck(false), 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => updCheck(false), 800); });
 }

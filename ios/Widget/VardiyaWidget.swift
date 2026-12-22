@@ -19,7 +19,7 @@ enum Plan {
         return "group.com.mglabs.maashesapla"
     }
     static func days() -> [Gun]? {
-        guard let s = UserDefaults(suiteName: groupID)?.string(forKey: "vardiya.plan"),
+        guard let s = OrtakKasa.oku("vardiya.plan") ?? UserDefaults(suiteName: groupID)?.string(forKey: "vardiya.plan"),
               let d = s.data(using: .utf8),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let arr = o["days"] as? [[String: Any]] else { return nil }
