@@ -1,4 +1,4 @@
-Bildirimde ve Vardiya sayfasında ekip doğru günle yazıyor: bugün, yarın ya da tarih.
-Vardiyan bitince sayfa kendiliğinden sıradaki vardiyanın ekibine geçiyor.
-“Şimdi yedekle” artık gerçekten yeniden yedekliyor ve saati güncelliyor.
-Bildirimdeki kocaman rakam ince bir şeride dönüştü, tekrar eden yazılar kalktı.
+Siri cevapları baştan elden geçti: vardiyanın bittiğini, sürdüğünü ve “bu akşam”ı biliyor.
+Yazıyla söylenen tarihleri (ayın yirmi beşi), mesai saatini, kalan vardiyayı ve vardiya amirini de cevaplıyor.
+Vardiya ve izin soruları artık birbirine karışmıyor.
+Siri soruyu anlamazsa bir daha soruyor.

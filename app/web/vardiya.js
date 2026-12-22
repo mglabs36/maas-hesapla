@@ -244,21 +244,21 @@ function VARDIYA(X) {
   }
   // Siri'nin sorulara cevap verebilmesi için özet (yalnız telefonda saklanır; app/web/siri.js okur)
   function siriData() {
-    const now = new Date(), days = {}, team = {}, hol = {}, defs = {}, pay = {};
+    const now = new Date(), days = {}, team = {}, hol = {}, defs = {}, pay = {}, fm = {};
     for (const k of Object.keys(V().months)) { const c = V().months[k].cells; for (const d of Object.keys(c)) if (c[d]) { days[`${k}-${p2(+d)}`] = c[d]; defs[c[d]] = 1; } }
     for (let k = -1; k < 62; k++) {
       const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), y = dt.getFullYear(), m = dt.getMonth() + 1, d = dt.getDate(), r = monthOf(y, m);
       if (!r || !r.team) continue;
       const mine = r.cells[d];
-      team[`${y}-${p2(m)}-${p2(d)}`] = r.team.filter((p) => p.c && p.c[d] && !isMe(p.n)).map((p) => { defs[p.c[d]] = 1; return [titleCase(p.n), p.c[d], !!(mine && !p.boss && def(mine).kind === 'shift' && overlaps(mine, p.c[d]))]; });
+      team[`${y}-${p2(m)}-${p2(d)}`] = r.team.filter((p) => p.c && p.c[d] && !isMe(p.n)).map((p) => { defs[p.c[d]] = 1; return [titleCase(p.n), p.c[d], !!(mine && !p.boss && def(mine).kind === 'shift' && overlaps(mine, p.c[d])), roleTag(p).trim()]; });
     }
     for (const k of Object.keys(defs)) { const x = def(k); defs[k] = { t: x.t, kind: x.kind, s: x.s || '', e: x.e || '', n: x.n || 1, parts: x.parts || null }; }
     for (const y of [now.getFullYear(), now.getFullYear() + 1]) { const H = C.holidays(y); for (const k of Object.keys(H)) hol[`${y}-${p2(H[k].m)}-${p2(H[k].d)}`] = H[k].t; }
     // maaş: kaydedilmiş aylar olduğu gibi, çizelgesi olan diğer aylar çizelgeden tahmin
-    for (const k of Object.keys(V().months)) { const p = ymParse(k); try { pay[k] = r2(projection(p.y, p.m).T.final); } catch (e) { /* o ay atlanır */ } }
+    for (const k of Object.keys(V().months)) { const p = ymParse(k); try { const T = projection(p.y, p.m).T; pay[k] = r2(T.final); fm[k] = { fm: r2(T.r.totalFmHours) }; } catch (e) { /* o ay atlanır */ } }
     for (const h of db.history || []) { const m = /^(\S+) (\d{4})$/.exec(h.title || ''), i = m ? AYLAR.indexOf(m[1]) : -1; if (i >= 0 && Number.isFinite(h.total)) pay[`${m[2]}-${p2(i + 1)}`] = h.total; }
     let leave = null; try { const b = leaveBalance(); if (b) leave = { left: b.left, total: b.total, used: b.used, end: b.end.getTime() }; } catch (e) { /* izin ayarlanmamış */ }
-    return { v: 1, days, defs, team, hol, leave, pay };
+    return { v: 1, days, defs, team, hol, leave, pay, fm };
   }
   let syncT = null;
   function sync() {

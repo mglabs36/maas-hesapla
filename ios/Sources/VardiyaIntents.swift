@@ -8,19 +8,22 @@ enum SiriMotor {
     static let anahtar = "siri.veri"
     static func kaydet(_ json: String) { UserDefaults.standard.set(json, forKey: anahtar) }
 
-    static func cevap(_ soru: String) -> String {
+    static func cevap(_ soru: String) -> String { sor(soru).0 }
+
+    /// (cevap, soru anlaşıldı mı)
+    static func sor(_ soru: String) -> (String, Bool) {
         guard let json = UserDefaults.standard.string(forKey: anahtar) else {
-            return "Önce MG Security PRO uygulamasını bir kez aç, sonra tekrar sor."
+            return ("Önce MG Security PRO uygulamasını bir kez aç, sonra tekrar sor.", true)
         }
         guard let url = Bundle.main.url(forResource: "siri", withExtension: "js"), let kod = try? String(contentsOf: url, encoding: .utf8), let ctx = JSContext() else {
-            return "Şu an cevap veremiyorum."
+            return ("Şu an cevap veremiyorum.", true)
         }
         ctx.evaluateScript(kod)
         ctx.setObject(json, forKeyedSubscript: "__veri" as NSString)
         ctx.setObject(soru, forKeyedSubscript: "__soru" as NSString)
-        let r = ctx.evaluateScript("siriCevap(__soru, JSON.parse(__veri), Date.now()).t")
-        guard ctx.exception == nil, let s = r?.toString(), !s.isEmpty, s != "undefined" else { return "Şu an cevap veremiyorum." }
-        return s
+        let r = ctx.evaluateScript("siriCevap(__soru, JSON.parse(__veri), Date.now())")
+        guard ctx.exception == nil, let s = r?.forProperty("t")?.toString(), !s.isEmpty, s != "undefined" else { return ("Şu an cevap veremiyorum.", true) }
+        return (s, r?.forProperty("yok")?.toBool() != true)
     }
 }
 
@@ -50,12 +53,12 @@ enum SiriGun: String, AppEnum {
 
 @available(iOS 16.0, *)
 struct VardiyaVarMiIntent: AppIntent {
-    static var title: LocalizedStringResource = "Vardiyam var mı"
+    static var title: LocalizedStringResource = "Bir günün vardiyası"
     static var description = IntentDescription("Seçtiğin gün çalışıp çalışmadığını ve saatini söyler.")
     @Parameter(title: "Gün", requestValueDialog: "Hangi gün?") var gun: SiriGun
     static var parameterSummary: some ParameterSummary { Summary("\(\.$gun) vardiyam var mı") }
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        .result(dialog: IntentDialog(stringLiteral: SiriMotor.cevap("\(gun.soz) vardiyam var mı")))
+        .result(dialog: IntentDialog(stringLiteral: SiriMotor.cevap("\(gun.soz) hangi vardiya")))
     }
 }
 
@@ -83,8 +86,9 @@ struct KimlerleIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct SiradakiVardiyaIntent: AppIntent {
-    static var title: LocalizedStringResource = "Sıradaki vardiyam"
-    func perform() async throws -> some IntentResult & ProvidesDialog { .result(dialog: IntentDialog(stringLiteral: SiriMotor.cevap("sıradaki vardiyam ne zaman"))) }
+    static var title: LocalizedStringResource = "Durumum ve sıradaki vardiyam"
+    static var description = IntentDescription("Şu anki durumunu, sıradaki vardiyanı ve sıradaki iznini söyler.")
+    func perform() async throws -> some IntentResult & ProvidesDialog { .result(dialog: IntentDialog(stringLiteral: SiriMotor.cevap("genel durumum"))) }
 }
 
 @available(iOS 16.0, *)
@@ -127,48 +131,49 @@ struct SoruSorIntent: AppIntent {
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @Parameter(title: "Soru", requestValueDialog: "Ne öğrenmek istiyorsun?") var soru: String
     static var parameterSummary: some ParameterSummary { Summary("\(\.$soru) sorusunu cevapla") }
-    func perform() async throws -> some IntentResult & ProvidesDialog { .result(dialog: IntentDialog(stringLiteral: SiriMotor.cevap(soru))) }
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let (c, anladi) = SiriMotor.sor(soru)
+        if !anladi { throw $soru.needsValueError(IntentDialog(stringLiteral: c)) } // anlaşılmadıysa yeniden sorulur
+        return .result(dialog: IntentDialog(stringLiteral: c))
+    }
 }
 
+// Siri "Vardiyam", "İzinli" ve "Maaşım" adlarını birbirinin yerine sayar (hepsi uygulamanın adı) ve hangisinin söylendiğini bildirmez.
+// Bu yüzden adın anlamına bağlı ayrı komut yok: aynı kalıba düşen sorular tek komutta toplanır, cevap her ikisi için de doğru olur.
 @available(iOS 16.0, *)
 struct VardiyaKisayollari: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: VardiyaVarMiIntent(), phrases: [
             "\(\.$gun) \(.applicationName) var mı",
+            "\(\.$gun) \(.applicationName) miyim",
             "\(\.$gun) \(.applicationName) ne",
             "\(\.$gun) \(.applicationName) kaçta",
             "\(\.$gun) \(.applicationName)",
+            "\(.applicationName) \(\.$gun)",
             "\(.applicationName) \(\.$gun) var mı",
-            "\(.applicationName) \(\.$gun) vardiyam var mı",
             "\(.applicationName) \(\.$gun) çalışıyor muyum",
-            "\(\.$gun) çalışıyor muyum \(.applicationName)",
-            "\(.applicationName) var mı",
-        ], shortTitle: "Vardiyam var mı", systemImageName: "calendar")
-        AppShortcut(intent: IzinliMiyimIntent(), phrases: [
-            "\(\.$gun) \(.applicationName) miyim",
-            "\(.applicationName) miyim \(\.$gun)",
             "\(.applicationName) \(\.$gun) izinli miyim",
+            "\(\.$gun) çalışıyor muyum \(.applicationName)",
             "\(\.$gun) izinli miyim \(.applicationName)",
-            "\(.applicationName) miyim",
-        ], shortTitle: "İzinli miyim", systemImageName: "sun.max")
-        AppShortcut(intent: KimlerleIntent(), phrases: [
-            "\(\.$gun) \(.applicationName) kimlerle",
-            "\(\.$gun) kimlerle çalışıyorum \(.applicationName)",
-            "\(.applicationName) \(\.$gun) kimlerle çalışıyorum",
-        ], shortTitle: "Kimlerle çalışıyorum", systemImageName: "person.2")
+        ], shortTitle: "Bir günün vardiyası", systemImageName: "calendar")
         AppShortcut(intent: SiradakiVardiyaIntent(), phrases: [
             "\(.applicationName) ne zaman",
             "Sıradaki \(.applicationName) ne zaman",
-            "\(.applicationName) sıradaki vardiyam ne zaman",
-        ], shortTitle: "Sıradaki vardiyam", systemImageName: "calendar.badge.clock")
-        AppShortcut(intent: SiradakiIzinIntent(), phrases: [
             "Ne zaman \(.applicationName) olacağım",
-            "\(.applicationName) sıradaki iznim ne zaman",
-            "Sıradaki iznim ne zaman \(.applicationName)",
-        ], shortTitle: "Sıradaki iznim", systemImageName: "beach.umbrella")
+            "\(.applicationName) var mı",
+            "\(.applicationName) miyim",
+            "\(.applicationName) durumum ne",
+            "\(.applicationName) kaçta",
+        ], shortTitle: "Durumum", systemImageName: "calendar.badge.clock")
+        AppShortcut(intent: KimlerleIntent(), phrases: [
+            "\(\.$gun) kimlerle çalışıyorum \(.applicationName)",
+            "\(.applicationName) \(\.$gun) kimlerle çalışıyorum",
+            "\(\.$gun) \(.applicationName) kimlerle",
+        ], shortTitle: "Kimlerle çalışıyorum", systemImageName: "person.2")
         AppShortcut(intent: BuHaftaIntent(), phrases: [
             "Bu hafta \(.applicationName) nasıl",
             "Bu hafta \(.applicationName) ne",
+            "Bu hafta \(.applicationName) miyim",
             "\(.applicationName) bu hafta nasıl",
         ], shortTitle: "Bu hafta", systemImageName: "calendar.day.timeline.left")
         AppShortcut(intent: BuAyIntent(), phrases: [
@@ -176,16 +181,16 @@ struct VardiyaKisayollari: AppShortcutsProvider {
             "\(.applicationName) bu ay kaç vardiyam var",
         ], shortTitle: "Bu ay", systemImageName: "chart.bar")
         AppShortcut(intent: YillikIzinIntent(), phrases: [
-            "\(.applicationName) kaç gün iznim kaldı",
-            "Kaç gün iznim kaldı \(.applicationName)",
-        ], shortTitle: "Kalan iznim", systemImageName: "leaf")
+            "\(.applicationName) kaç gün yıllık iznim kaldı",
+            "Kaç gün yıllık iznim kaldı \(.applicationName)",
+        ], shortTitle: "Kalan yıllık iznim", systemImageName: "leaf")
         AppShortcut(intent: MaasIntent(), phrases: [
             "\(.applicationName) ne kadar",
             "Bu ay \(.applicationName) ne kadar",
         ], shortTitle: "Maaşım", systemImageName: "turkishlirasign.circle")
         AppShortcut(intent: SoruSorIntent(), phrases: [
             "\(.applicationName) soru sor",
-            "\(.applicationName) sor",
+            "\(.applicationName) bir şey soracağım",
             "\(.applicationName) uygulamasına sor",
         ], shortTitle: "Soru sor", systemImageName: "questionmark.bubble")
     }
