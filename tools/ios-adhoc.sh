@@ -15,6 +15,7 @@ ID=$(security find-identity -v -p codesigning "$K" | awk '/[0-9]\)/{print $2; ex
 W="$RUNNER_TEMP/adhoc"; rm -rf "$W"; mkdir -p "$W/Payload"; cp -R "$APP" "$W/Payload/"; X="$W/Payload/$(basename "$APP")"
 imzala() { # paket profil kimlik
   cp "$2" "$1/embedded.mobileprovision"
+  local GX=""; [ "${GRUP_VAR:-0}" = 1 ] && GX="<key>com.apple.security.application-groups</key><array><string>$G</string></array>"
   cat > "$W/yetki.plist" <<Y
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -22,7 +23,7 @@ imzala() { # paket profil kimlik
 <key>application-identifier</key><string>$TEAM_ID.$3</string>
 <key>com.apple.developer.team-identifier</key><string>$TEAM_ID</string>
 <key>get-task-allow</key><false/>
-<key>com.apple.security.application-groups</key><array><string>$G</string></array>
+$GX
 </dict></plist>
 Y
   codesign -f -s "$ID" --keychain "$K" --entitlements "$W/yetki.plist" --generate-entitlement-der "$1"

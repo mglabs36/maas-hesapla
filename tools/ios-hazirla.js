@@ -76,8 +76,9 @@ async function api(method, path, data) {
     console.log(id, 'profili hazır,', devIds.length, 'telefon, bitiş', r.data.attributes.expirationDate.slice(0, 10), g ? ', uygulama grubu var' : ', uygulama grubu YOK');
   }
   if (!/^[A-Z0-9]{10}$/.test(team || '')) die('Takım kimliği bulunamadı.');
-  if (eksik.length) die(`Uygulama grubu (${GRUP}) Apple sitesinde şu kimliklere bağlanmamış: ${eksik.join(', ')}`);
-  fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nCIHAZ=${devIds.length}\n`);
+  // grup yalnız Apple sitesinden elle bağlanabiliyor; yoksa uygulama yine kurulur, widget veri alamaz
+  if (eksik.length) console.log(`::warning::Uygulama grubu (${GRUP}) Apple sitesinde bağlanmamış: ${eksik.join(', ')}. Widget veri gösteremez.`);
+  fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nCIHAZ=${devIds.length}\nGRUP_VAR=${eksik.length ? 0 : 1}\n`);
 })().catch((e) => die('Apple bağlantısı: ' + e.message));
 
 // P8'den belirlenimci RSA-2048 anahtarı (HMAC-SHA512 akışı + asal arama)
