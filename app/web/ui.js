@@ -81,7 +81,24 @@ function WEBAPP(core, BOOT, ROLES) {
       shifts: 0, izin: 0, bayram: 0, ucretsiz: 0, ekfm: 0, ekList: [], kesSaat: 0, kesList: [], actual: null, fmManual: null, hasU: false };
   }
   let calc = normalize(db.draft && db.draft.label ? { ...newCalc(), ...db.draft } : newCalc());
-  const saveDraft = () => { db.draft = calc; persist(); };
+  // Her ayın hesabı ayrı saklanır: ay değişince sayılar öteki aya taşınmaz (db.draft: ekrandaki ay, db.drafts: bütün aylar)
+  if (!db.drafts || typeof db.drafts !== 'object' || Array.isArray(db.drafts)) db.drafts = {};
+  const mKey = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+  const calcFor0 = (y, m) => ({ ...newCalc(), label: `${AYLAR[m - 1]} ${y}`, year: y, month: m, days: daysInMonth(y, m) });
+  const saveDraft = () => {
+    db.draft = calc; db.drafts[mKey(calc.year, calc.month)] = calc;
+    const k = Object.keys(db.drafts).sort(); while (k.length > 60) delete db.drafts[k.shift()];
+    persist();
+  };
+  // Ayın hesabını aç: önce yarım kalan hesap, yoksa Geçmiş'e kaydedilmiş hali, o da yoksa boş
+  function openMonth(y, m) {
+    if (calc.year === y && calc.month === m) return;
+    db.drafts[mKey(calc.year, calc.month)] = calc;
+    let d = db.drafts[mKey(y, m)];
+    if (!d) { const rec = db.history.find((x) => x.title === `${AYLAR[m - 1]} ${y}`), x = rec && parseRow(rec); if (x) d = JSON.parse(JSON.stringify(x.d)); }
+    d = d || {}; // aynı nesne korunur: “Geri al” ay değişse de doğru ayı düzeltir
+    calc = normalize(Object.assign(d, { ...calcFor0(y, m), ...d, label: `${AYLAR[m - 1]} ${y}`, year: y, month: m }));
+  }
 
   const listHistory = () => [...db.history].sort((a, b) => b.id - a.id);
   const getRec = (id) => db.history.find((r) => r.id === id);
@@ -1311,9 +1328,8 @@ function WEBAPP(core, BOOT, ROLES) {
       if (s) A.setMonth(s.y, s.m);
     },
     setMonth(y, m) {
-      calc.year = y; calc.month = m;
-      calc.label = `${AYLAR[m - 1]} ${y}`;
-      A.setDays(daysInMonth(y, m));
+      openMonth(y, m);
+      haptic(); saveDraft(); rerenderKeep();
     },
     shiftMonth(d) {
       let y = calc.year, m = calc.month + d;
@@ -1358,8 +1374,8 @@ function WEBAPP(core, BOOT, ROLES) {
       const it = await ekS(cur, 'kes');
       if (!it) return;
       if (it.del) {
-        const old = calc.kesList.splice(i, 1)[0]; calc.kesSaat = sumEk(calc.kesList); saveDraft(); rerenderKeep();
-        snack(`${old.n || 'Kesinti'} silindi`, 'Geri al', () => { calc.kesList.splice(Math.min(i, calc.kesList.length), 0, old); calc.kesSaat = sumEk(calc.kesList); saveDraft(); rerenderKeep(); }, 'del');
+        const c0 = calc, old = calc.kesList.splice(i, 1)[0]; calc.kesSaat = sumEk(calc.kesList); saveDraft(); rerenderKeep();
+        snack(`${old.n || 'Kesinti'} silindi`, 'Geri al', () => { c0.kesList.splice(Math.min(i, c0.kesList.length), 0, old); c0.kesSaat = sumEk(c0.kesList); saveDraft(); rerenderKeep(); }, 'del');
         return;
       }
       calc.kesList[i] = it; calc.kesSaat = sumEk(calc.kesList); saveDraft(); rerenderKeep();
@@ -1375,8 +1391,8 @@ function WEBAPP(core, BOOT, ROLES) {
       const it = await ekS(cur);
       if (!it) return;
       if (it.del) {
-        const old = calc.ekList.splice(i, 1)[0]; calc.ekfm = sumEk(calc.ekList); saveDraft(); rerenderKeep();
-        snack(`${old.n || 'Ek mesai'} silindi`, 'Geri al', () => { calc.ekList.splice(Math.min(i, calc.ekList.length), 0, old); calc.ekfm = sumEk(calc.ekList); saveDraft(); rerenderKeep(); }, 'del');
+        const c0 = calc, old = calc.ekList.splice(i, 1)[0]; calc.ekfm = sumEk(calc.ekList); saveDraft(); rerenderKeep();
+        snack(`${old.n || 'Ek mesai'} silindi`, 'Geri al', () => { c0.ekList.splice(Math.min(i, c0.ekList.length), 0, old); c0.ekfm = sumEk(c0.ekList); saveDraft(); rerenderKeep(); }, 'del');
         return;
       }
       calc.ekList[i] = it; calc.ekfm = sumEk(calc.ekList); saveDraft(); rerenderKeep();
@@ -1399,8 +1415,8 @@ function WEBAPP(core, BOOT, ROLES) {
       refreshHero();
     },
     async resetCalc() {
-      if (!(await confirmS('Hesap sıfırlansın mı?', 'Girdiğin değerler ve ek mesailer temizlenir. Kayıtlı aylar silinmez.', 'Sıfırla', true, 'reset'))) return;
-      calc = newCalc(); saveDraft(); render('fade');
+      if (!(await confirmS(`${calc.label} hesabı sıfırlansın mı?`, 'Bu ay için girdiğin değerler ve ek mesailer temizlenir. Kayıtlı aylar silinmez.', 'Sıfırla', true, 'reset'))) return;
+      calc = calcFor0(calc.year, calc.month); saveDraft(); render('fade');
     },
     async save() {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -1433,6 +1449,7 @@ function WEBAPP(core, BOOT, ROLES) {
     shareRec(id) { const o = A._rec(id); if (o) shareText(reportText(o.rep)); },
     editRec(id) {
       const o = A._rec(id); if (!o) return;
+      db.drafts[mKey(calc.year, calc.month)] = calc;
       calc = normalize({ ...newCalc(), ...JSON.parse(JSON.stringify(o.x.d)) });
       saveDraft();
       ui.stacks.hist = []; ui.stacks.calc = []; ui.tab = 'calc'; render('fade');
@@ -1607,7 +1624,7 @@ function WEBAPP(core, BOOT, ROLES) {
     backupJson() {
       const ver = nat('version') || window.__APP_VERSION || '';
       return JSON.stringify({ app: 'maas-hesapla', format: 2, appVersion: ver, createdAt: new Date().toISOString(), date: dateTR(),
-        settings: db.settings, history: db.history, nextId: db.nextId, draft: db.draft || null, vardiya: db.vardiya || null }, null, 2);
+        settings: db.settings, history: db.history, nextId: db.nextId, draft: db.draft || null, drafts: db.drafts || {}, vardiya: db.vardiya || null }, null, 2);
     },
     async backup() {
       const r = await sheet({ icon: 'upload', color: 'teal', title: 'Verileri yedekle',
@@ -1651,6 +1668,7 @@ function WEBAPP(core, BOOT, ROLES) {
       if (!(await confirmS('Yedek yüklensin mi?', `${x.history.length} kayıtlı ay ve ayarlar yüklenecek${x.date ? ` (yedek tarihi: ${x.date})` : ''}. Şu anki kayıtların yerine geçer.`, 'Yükle', true, 'download'))) return;
       db.settings = x.settings || {}; db.history = x.history;
       db.nextId = Math.max(x.nextId || 1, ...x.history.map((h) => (h.id || 0) + 1));
+      db.drafts = x.drafts && typeof x.drafts === 'object' && !Array.isArray(x.drafts) ? x.drafts : {};
       if (x.draft && x.draft.label) { db.draft = x.draft; calc = normalize({ ...newCalc(), ...x.draft }); }
       if (x.vardiya && typeof x.vardiya === 'object') { db.vardiya = x.vardiya; if (VD) VD.sync(); }
       st = getSettings();
@@ -1761,16 +1779,18 @@ function WEBAPP(core, BOOT, ROLES) {
       VD = window.__VARDIYA({
         backupRem: () => backupRem(),
         C: window.__CIZELGE, esc, ic, tile, row, topBar, secH, card, btn, iconBtn, sheet, confirmS, alertS, textS, pickS, numberS, snack, haptic, nat, N, AYLAR, r2, tl, num, parseNum, field, CANCEL, monthS, KEYS_DOWN,
-        db, persist, st: () => st, calc: () => calc, totals,
+        db, persist, st: () => st, calc: () => calc, draftOf: (y, m) => (calc.year === y && calc.month === m ? calc : db.drafts[mKey(y, m)] || null), totals,
         newCalcFor: (y, m) => ({ label: `${AYLAR[m - 1]} ${y}`, year: y, month: m, days: daysInMonth(y, m), shifts: 0, izin: 0, bayram: 0, ucretsiz: 0, ekfm: 0, ekList: [], kesSaat: 0, kesList: [], actual: null, fmManual: null, hasU: false }),
         push: (v, arg) => A.push(v, arg), popAll: () => { ui.stacks[ui.tab] = []; render('back'); }, rerender: () => rerenderKeep(), goTab: (t) => A.tab(t), shareText,
         // Çizelgeden gelen değerleri Hesapla ekranına yaz (kullanıcı sonra elle değiştirebilir; hesap motoru aynı)
         applyToCalc(y, m, v) {
-          if (calc.year !== y || calc.month !== m) { calc.year = y; calc.month = m; calc.label = `${AYLAR[m - 1]} ${y}`; calc.days = daysInMonth(y, m); }
+          openMonth(y, m);
           calc.shifts = r2(clamp('shifts', Math.round(v.shifts || 0)));
           calc.izin = r2(clamp('izin', v.izin || 0));
           calc.bayram = r2(clamp('bayram', v.bayram || 0));
           calc.fromSheet = new Date().toISOString();
+          // çizelgeden gelen değerler hesapla birlikte saklanır; sonradan elle değiştirilip değiştirilmediği buradan anlaşılır
+          calc.auto = v.want ? { shifts: calc.shifts, izin: calc.izin, bayram: calc.bayram, w: v.want } : null;
           saveDraft();
           if (v.quiet) { render(); return; }
           ui.tab = 'calc'; ui.stacks.calc = []; haptic(); render('fade');
@@ -1779,6 +1799,7 @@ function WEBAPP(core, BOOT, ROLES) {
       });
       Object.assign(A, VD.actions);
       window.__VD = VD;
+      window.__AY = () => calc; // testler ekrandaki hesabı okur
     } catch (e) { VD = null; }
   }
 

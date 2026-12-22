@@ -1,3 +1,3 @@
-Siri artık vardiya, izin, ekip, bayram ve maaş sorularını cevaplıyor.
-Ana ekran widget'ı vardiyalarını gösteriyor.
-Yeni sürümler uygulama içinden kuruluyor.
+Her ayın hesabı artık ayrı tutuluyor; Kasım ile Aralık birbirine karışmıyor.
+Otomatik aktarma her ayı kendi çizelgesinden dolduruyor.
+Elle değiştirdiğin değerler yalnızca kendi ayında kalıyor.

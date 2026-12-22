@@ -56,14 +56,21 @@ function VARDIYA(X) {
     const k = ymKey(c.year, c.month);
     const sg = suggest(c.year, c.month);
     const cur = { shifts: c.shifts, izin: c.izin, bayram: r2(c.bayram || 0) };
-    const want = { shifts: sg.shifts, izin: sg.izin, bayram: r2(sg.bayram) };
-    const same = (a, b) => a.shifts === b.shifts && a.izin === b.izin && a.bayram === b.bayram;
-    v.autoLast = v.autoLast || {};
-    const last = v.autoLast[k];
-    if (same(cur, want)) { v.autoLast[k] = want; return false; }
-    if (!force && last && !same(cur, last)) return false; // elle değiştirilmiş
+    const want = { shifts: sg.shifts, izin: sg.izin, bayram: r2(sg.bayram) }, w = JSON.stringify(want);
+    const same = (a, b) => !!a && !!b && a.shifts === b.shifts && a.izin === b.izin && a.bayram === b.bayram;
+    if (same(cur, want)) { if (!c.auto || c.auto.w !== w) c.auto = { ...cur, w }; return false; }
+    if (!force) {
+      const bos = !cur.shifts && !cur.izin && !cur.bayram;
+      if (c.auto) { if (!same(cur, c.auto) || c.auto.w === w) return false; } // elle değiştirilmiş ya da zaten aktarılmış
+      else if (!bos) {
+        // Eski sürümden kalan hesap: değerler bu ay için aktarılmışsa ya da BAŞKA bir ayın çizelgesinden taşınmışsa düzeltilir
+        const old = v.autoLast || {};
+        const tasinmis = same(cur, old[k]) || Object.keys(V().months).some((q) => { if (q === k) return false; const p = ymParse(q), s = suggest(p.y, p.m); return same(cur, old[q]) || same(cur, { shifts: s.shifts, izin: s.izin, bayram: r2(s.bayram) }); });
+        if (!tasinmis) return false;
+      }
+    }
     autoBusy = true;
-    try { v.autoLast[k] = want; X.persist(); X.applyToCalc(c.year, c.month, { ...want, quiet: true }); } finally { autoBusy = false; }
+    try { X.applyToCalc(c.year, c.month, { ...want, want: w, quiet: true }); } finally { autoBusy = false; }
     return true;
   }
   const st = () => X.st();
@@ -117,9 +124,8 @@ function VARDIYA(X) {
   function suggest(y, m) { const s = summary(y, m); return { shifts: s.shifts, izin: s.izin, bayram: s.bayram, s }; }
   function projection(y, m) {
     const sg = suggest(y, m);
-    const c = X.calc();
-    const same = c.year === y && c.month === m;
-    const d = { ...X.newCalcFor(y, m), shifts: sg.shifts, izin: sg.izin, bayram: sg.bayram, ...(same ? { ekList: c.ekList, ekfm: c.ekfm, kesList: c.kesList, kesSaat: c.kesSaat } : {}) };
+    const c = X.draftOf(y, m); // o ayın kendi ek mesai ve kesintileri
+    const d = { ...X.newCalcFor(y, m), shifts: sg.shifts, izin: sg.izin, bayram: sg.bayram, ...(c ? { ekList: c.ekList, ekfm: c.ekfm, kesList: c.kesList, kesSaat: c.kesSaat } : {}) };
     return { T: X.totals(d, st()), sg };
   }
 
@@ -2838,7 +2844,8 @@ function VARDIYA(X) {
         validate: (box) => { for (const id of ['va_s', 'va_i', 'va_b']) { const v = X.parseNum(box.querySelector('#' + id).value || '0'); if (Number.isNaN(v) || v < 0) return 'Geçerli bir sayı yaz.'; } return null; } });
       if (r.v !== 1) return;
       const g = (id) => r2(X.parseNum(r.box.querySelector('#' + id).value || '0'));
-      X.applyToCalc(y, m, { shifts: Math.round(g('va_s')), izin: g('va_i'), bayram: g('va_b') });
+      const v = { shifts: Math.round(g('va_s')), izin: g('va_i'), bayram: g('va_b') }, oneri = { shifts: sg.shifts, izin: sg.izin, bayram: r2(sg.bayram) };
+      X.applyToCalc(y, m, { ...v, want: v.shifts === oneri.shifts && v.izin === oneri.izin && v.bayram === oneri.bayram ? JSON.stringify(oneri) : null });
     },
     async vManual(y, m) {
       const t = await sheet({ icon: 'edit', color: 'blue', title: `${AYLAR[m - 1]} ${y} · elle doldur`, text: 'Tekrarlayan düzenini boşlukla yaz ve ayın 1’inde hangi sıradan başladığını seç. Sonra günleri tek tek düzeltebilirsin.',

@@ -103,6 +103,30 @@ const CASES = [
     if (errs.length) fail('sayfa hatası: ' + errs.join(' | '));
     await close();
   }
+  // Aylar birbirine karışmaz: her ayın hesabı ayrıdır, otomatik aktarma doğru aya yazar
+  {
+    const kur = (ek) => `(() => {
+      const say = (g, i) => { const c = {}; for (let d = 1; d <= 30; d++) c[d] = d <= g ? '1' : d <= g + i ? 'Yİ' : 'OFF'; return c; };
+      window.Android = { caps: () => '{}', version: () => '1', haptic() {}, vardiyaSync() {} };
+      const o = { settings: { onboarded: true, lookPicked: true, profile: { set: true, name: 'Deniz Yılmaz' } }, history: [], nextId: 1,
+        vardiya: { name: 'DENİZ YILMAZ', autoApply: true, months: { '2025-11': { cells: say(24, 0), team: [] }, '2025-12': { cells: say(17, 5), team: [] } } } };
+      (${ek})(o); localStorage.setItem('maasHesap.v1', JSON.stringify(o)); })()`;
+    const dene = async (ad, ek, f, bekle) => {
+      const { pg, errs, close } = await open(kur(ek));
+      const o = await pg.evaluate(`(async () => { const w = (n = 60) => new Promise((r) => setTimeout(r, n)); const al = () => { const c = window.__AY(); return [c.month, c.shifts, c.izin, (c.ekList || []).length].join('/'); }; const git = async (m, y = 2025) => { A.setMonth(y, m); await w(); return al(); }; await w(150); return await (${f})(git, al, w); })()`).catch((e) => String(e));
+      const ok = JSON.stringify(o) === JSON.stringify(bekle); console.log(`Aylar · ${ad}: ${ok ? 'tamam' : JSON.stringify(o)}`);
+      if (!ok) fail(`${ad}: beklenen ${JSON.stringify(bekle)}`); if (errs.length) fail('sayfa hatası: ' + errs.join(' | '));
+      await close();
+    };
+    await dene('iki çizelge, gidip gelme', '(o) => {}', "async (git) => [await git(12), await git(11), await git(12), await git(11)]", ['12/17/5/0', '11/24/0/0', '12/17/5/0', '11/24/0/0']);
+    await dene('eski sürümden karışık kalan hesap', "(o) => { o.draft = { label: 'Aralık 2025', year: 2025, month: 12, days: 31, shifts: 24, izin: 0, bayram: 0 }; o.vardiya.autoLast = { '2025-11': { shifts: 24, izin: 0, bayram: 0 }, '2025-12': { shifts: 17, izin: 5, bayram: 0 } }; }", "async (git, al) => [al(), await git(11), await git(12)]", ['12/17/5/0', '11/24/0/0', '12/17/5/0']);
+    await dene('elle değiştirilen değer kendi ayında kalır', '(o) => {}', "async (git, al, w) => { await git(12); A.setF('shifts', '19'); await w(); const a = al(); const b = await git(11); const c = await git(12); return [a, b, c]; }", ['12/19/5/0', '11/24/0/0', '12/19/5/0']);
+    await dene('ek mesai öteki aya taşınmaz', "(o) => { o.draft = { label: 'Kasım 2025', year: 2025, month: 11, days: 30, shifts: 24, izin: 0, bayram: 0, ekList: [{ n: 'Maç', h: 5 }] }; }", 'async (git, al) => [al(), await git(12), await git(11)]', ['11/24/0/1', '12/17/5/0', '11/24/0/1']);
+    await dene('çizelge güncellenince o ay yenilenir', '(o) => {}', "async (git, al, w) => { await git(12); const V = window.__VD.V(); V.months['2025-12'].cells[18] = '1'; const a = await git(11); const b = await git(12); return [a, b]; }", ['11/24/0/0', '12/18/4/0']);
+    await dene('çizelgesi olmayan ay boş açılır', '(o) => {}', "async (git) => { await git(11); return [await git(10), await git(11)]; }", ['10/0/0/0', '11/24/0/0']);
+    await dene('otomatik kapalı: taşınma yok', '(o) => { o.vardiya.autoApply = false; }', "async (git, al, w) => { await git(11); A.setF('shifts', '20'); await w(); return [al(), await git(12), await git(11)]; }", ['11/20/0/0', '12/0/0/0', '11/20/0/0']);
+    await dene('kaydedilen ay Geçmişteki haliyle açılır', "(o) => { o.vardiya.months = {}; o.history = [{ id: 1, title: 'Ekim 2025', total: 1, created_at: '2025-11-01', input: { d: { label: 'Ekim 2025', year: 2025, month: 10, days: 31, shifts: 22, izin: 1, bayram: 0, ekList: [] }, r: { total: 1 } } }]; }", 'async (git) => [await git(10), await git(9)]', ['10/22/1/0', '9/0/0/0']);
+  }
   await br.close();
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(bad ? `\nTEST BAŞARISIZ (${bad} hata)` : '\nTest geçti');
