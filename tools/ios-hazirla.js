@@ -36,15 +36,58 @@ async function api(method, path, data) {
     if (!r.ok) die(`Cihaz kaydedilemedi (${r.status}): ${r.err.split(u).join('***')}`);
   }
   console.log(`Cihazlar: ${U.length} telefon listede, ${n} yeni kayıt`);
-  // uygulama kimlikleri (yoksa oluşturulur); takım kimliği buradan öğrenilir
-  let team = '';
-  for (const [id, name] of [['com.mglabs.maashesapla.ios', 'MG Security PRO'], ['com.mglabs.maashesapla.ios.widget', 'MG Security PRO Widget']]) {
+  const devIds = []; { const q = await api('GET', 'devices?limit=200'); for (const d of q.data) if (d.attributes.status === 'ENABLED' && U.some((u) => u.toLowerCase() === d.attributes.udid.toLowerCase())) devIds.push(d.id); }
+
+  // Dağıtım sertifikası. İmza anahtarı ASC_KEY_P8'den her seferinde aynı şekilde türetilir: ayrı bir secret gerekmez,
+  // her derlemede yeni sertifika açılıp Apple'ın sınırı dolmaz. P8'i bilmeyen biri bu anahtarı üretemez.
+  const pk = turet(key.export({ type: 'pkcs8', format: 'der' })), pub = crypto.createPublicKey(pk).export({ type: 'spki', format: 'der' });
+  const T = E.RUNNER_TEMP; fs.writeFileSync(`${T}/imza.key`, pk.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  const C = await api('GET', 'certificates?limit=200'); if (!C.ok) die(`Sertifikalar okunamadı (${C.status}): ${C.err}`);
+  let cert = C.data.find((c) => /DISTRIBUTION$/.test(c.attributes.certificateType) && new Date(c.attributes.expirationDate) > new Date(Date.now() + 30 * 864e5)
+    && new crypto.X509Certificate(Buffer.from(c.attributes.certificateContent, 'base64')).publicKey.export({ type: 'spki', format: 'der' }).equals(pub));
+  if (!cert) {
+    const csr = require('child_process').execFileSync('openssl', ['req', '-new', '-key', `${T}/imza.key`, '-subj', '/CN=MG Security PRO/C=TR']).toString();
+    const r = await api('POST', 'certificates', { type: 'certificates', attributes: { certificateType: 'DISTRIBUTION', csrContent: csr } });
+    if (!r.ok) die(`Dağıtım sertifikası oluşturulamadı (${r.status}): ${r.err}`);
+    cert = r.data; console.log('Dağıtım sertifikası oluşturuldu');
+  } else console.log('Dağıtım sertifikası hazır, bitiş', cert.attributes.expirationDate.slice(0, 10));
+  fs.writeFileSync(`${T}/imza.cer`, Buffer.from(cert.attributes.certificateContent, 'base64'));
+
+  // uygulama kimlikleri ve Ad Hoc profilleri
+  const GRUP = 'group.com.mglabs.maashesapla'; let team = '', eksik = [];
+  for (const [id, name, dosya] of [['com.mglabs.maashesapla.ios', 'MG Security PRO', 'uygulama'], ['com.mglabs.maashesapla.ios.widget', 'MG Security PRO Widget', 'widget']]) {
     const q = await api('GET', `bundleIds?limit=200&filter[identifier]=${id}`); if (!q.ok) die(`Uygulama kimliği okunamadı (${q.status}): ${q.err}`);
     let b = q.data.find((x) => x.attributes.identifier === id);
-    if (!b) { const r = await api('POST', 'bundleIds', { type: 'bundleIds', attributes: { identifier: id, name, platform: 'IOS' } }); if (!r.ok) die(`${id} oluşturulamadı (${r.status}): ${r.err}`); b = r.data; console.log(id, 'oluşturuldu'); } else console.log(id, 'hazır');
+    if (!b) { const r = await api('POST', 'bundleIds', { type: 'bundleIds', attributes: { identifier: id, name, platform: 'IOS' } }); if (!r.ok) die(`${id} oluşturulamadı (${r.status}): ${r.err}`); b = r.data; console.log(id, 'oluşturuldu'); }
     team = team || b.attributes.seedId;
+    const cp = await api('GET', `bundleIds/${b.id}/bundleIdCapabilities`);
+    if (cp.ok && !cp.data.some((c) => c.attributes.capabilityType === 'APP_GROUPS')) {
+      const r = await api('POST', 'bundleIdCapabilities', { type: 'bundleIdCapabilities', attributes: { capabilityType: 'APP_GROUPS', settings: [] }, relationships: { bundleId: { data: { type: 'bundleIds', id: b.id } } } });
+      if (!r.ok) die(`${id}: App Groups açılamadı (${r.status}): ${r.err}`); console.log(id, 'App Groups açıldı');
+    }
+    // aynı adlı eski profil silinip güncel cihaz ve yetkilerle yeniden oluşturulur
+    const pn = `MG AdHoc ${dosya}`;
+    for (const p of ((await api('GET', 'profiles?limit=200')).data || []).filter((x) => x.attributes.name === pn)) await api('DELETE', 'profiles/' + p.id);
+    const r = await api('POST', 'profiles', { type: 'profiles', attributes: { name: pn, profileType: 'IOS_APP_ADHOC' }, relationships: {
+      bundleId: { data: { type: 'bundleIds', id: b.id } }, certificates: { data: [{ type: 'certificates', id: cert.id }] }, devices: { data: devIds.map((x) => ({ type: 'devices', id: x })) } } });
+    if (!r.ok) die(`${id}: Ad Hoc profili oluşturulamadı (${r.status}): ${r.err}`);
+    const raw = Buffer.from(r.data.attributes.profileContent, 'base64'); fs.writeFileSync(`${T}/${dosya}.mobileprovision`, raw);
+    const g = raw.toString('latin1').includes(`<string>${GRUP}</string>`); if (!g) eksik.push(id);
+    console.log(id, 'profili hazır,', devIds.length, 'telefon, bitiş', r.data.attributes.expirationDate.slice(0, 10), g ? ', uygulama grubu var' : ', uygulama grubu YOK');
   }
   if (!/^[A-Z0-9]{10}$/.test(team || '')) die('Takım kimliği bulunamadı.');
-  const P = `${E.RUNNER_TEMP}/AuthKey_${KID}.p8`; fs.writeFileSync(P, pem, { mode: 0o600 });
-  fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nASC_PATH=${P}\nCIHAZ=${U.length}\n`);
+  if (eksik.length) die(`Uygulama grubu (${GRUP}) Apple sitesinde şu kimliklere bağlanmamış: ${eksik.join(', ')}`);
+  fs.appendFileSync(E.GITHUB_ENV, `TEAM_ID=${team}\nCIHAZ=${devIds.length}\n`);
 })().catch((e) => die('Apple bağlantısı: ' + e.message));
+
+// P8'den belirlenimci RSA-2048 anahtarı (HMAC-SHA512 akışı + asal arama)
+function turet(seed) {
+  const k = crypto.createHmac('sha512', 'mg-adhoc-imza-v1').update(seed).digest(); let n = 0;
+  const bytes = (len) => { const o = []; let t = 0; while (t < len) { const h = crypto.createHmac('sha512', k).update(String(n++)).digest(); o.push(h); t += h.length; } return Buffer.concat(o).subarray(0, len); };
+  const big = (b) => BigInt('0x' + b.toString('hex')), e = 65537n;
+  const asal = () => { for (;;) { const b = bytes(128); b[0] |= 0xc0; b[127] |= 1; const p = big(b); if ((p - 1n) % e !== 0n && crypto.checkPrimeSync(p, { checks: 40 })) return p; } };
+  const inv = (a, m) => { let [r0, r1, s0, s1] = [a, m, 1n, 0n]; while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; } return ((s0 % m) + m) % m; };
+  let p = asal(), q = asal(); if (p < q) [p, q] = [q, p];
+  const d = inv(e, (p - 1n) * (q - 1n)), u = (x) => { let h = x.toString(16); if (h.length % 2) h = '0' + h; return Buffer.from(h, 'hex').toString('base64url'); };
+  return crypto.createPrivateKey({ format: 'jwk', key: { kty: 'RSA', n: u(p * q), e: u(e), d: u(d), p: u(p), q: u(q), dp: u(d % (p - 1n)), dq: u(d % (q - 1n)), qi: u(inv(q, p)) } });
+}

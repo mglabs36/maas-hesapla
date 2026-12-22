@@ -27,8 +27,21 @@ jobs:
   okuma:
     uses: ./.github/workflows/okuma-testi.yml
 
+  # Mac derlemesinden önce hızlı kontrol: anahtarlar, telefonlar, sertifika ve profiller
+  apple:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple hesabını denetle
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVICE_UDID: ${{ secrets.DEVICE_UDID }}
+        run: node tools/ios-hazirla.js
+
   build-ipa:
-    needs: okuma
+    needs: [okuma, apple]
     runs-on: ${{ inputs.makine || 'macos-15-intel' }}
     steps:
       # Yeni depoda sayaç 1'den başladı; sürümler 1.0.41'in devamı olsun
@@ -123,14 +136,11 @@ jobs:
         run: node tools/ios-hazirla.js
 
       - name: Ad Hoc imzala
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: bash tools/ios-adhoc.sh ios/build/DerivedData/Build/Products/Release-iphoneos/MaasHesapla.app MG-Security-PRO-AdHoc.ipa
 
       - name: Anahtarı sil
         if: always()
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+        run: rm -f "$RUNNER_TEMP"/imza.* "$RUNNER_TEMP"/*.mobileprovision
 
       - name: IPA dosyasını yükle
         uses: actions/upload-artifact@v4

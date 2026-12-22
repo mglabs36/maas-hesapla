@@ -1,54 +1,43 @@
 #!/usr/bin/env bash
-# Derlenmiş uygulamayı (geçici imzalı) Apple Dağıtım sertifikasıyla Ad Hoc olarak imzalar.
-# Sertifikayı Apple bulutta tutar (cloud signing); anahtar bu depoya ya da makineye inmez.
+# Derlenmiş uygulamayı ios-hazirla.js'in aldığı sertifika ve profillerle Ad Hoc imzalar.
 set -euo pipefail
-APP="$1"; OUT="$2"
-A="$RUNNER_TEMP/MaasHesapla.xcarchive"; rm -rf "$A"; mkdir -p "$A/Products/Applications"
-cp -R "$APP" "$A/Products/Applications/"
-V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
-B=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
-cat > "$A/Info.plist" <<P
+APP="$1"; OUT="$PWD/$2"; G="group.com.mglabs.maashesapla"
+K="$RUNNER_TEMP/imza.keychain-db"; P="$(openssl rand -hex 16)"; echo "::add-mask::$P"
+trap 'security delete-keychain "$K" 2>/dev/null || true; rm -f "$RUNNER_TEMP"/imza.*' EXIT
+openssl x509 -inform DER -in "$RUNNER_TEMP/imza.cer" -out "$RUNNER_TEMP/imza.pem"
+/usr/bin/openssl pkcs12 -export -inkey "$RUNNER_TEMP/imza.key" -in "$RUNNER_TEMP/imza.pem" -out "$RUNNER_TEMP/imza.p12" -passout "pass:$P"
+security create-keychain -p "$P" "$K"; security set-keychain-settings -lut 3600 "$K"; security unlock-keychain -p "$P" "$K"
+security import "$RUNNER_TEMP/imza.p12" -k "$K" -P "$P" -T /usr/bin/codesign > /dev/null
+for N in G3 G6; do curl -fsSL "https://www.apple.com/certificateauthority/AppleWWDRCA$N.cer" -o "$RUNNER_TEMP/imza.w$N" && security import "$RUNNER_TEMP/imza.w$N" -k "$K" > /dev/null 2>&1 || true; done
+security set-key-partition-list -S apple-tool:,apple: -s -k "$P" "$K" > /dev/null
+security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
+ID=$(security find-identity -v -p codesigning "$K" | awk '/[0-9]\)/{print $2; exit}'); test -n "$ID" || { security find-identity -p codesigning "$K" | sed 's/"[^"]*"//'; echo "::error::Geçerli imza kimliği bulunamadı"; exit 1; }
+W="$RUNNER_TEMP/adhoc"; rm -rf "$W"; mkdir -p "$W/Payload"; cp -R "$APP" "$W/Payload/"; X="$W/Payload/$(basename "$APP")"
+imzala() { # paket profil kimlik
+  cp "$2" "$1/embedded.mobileprovision"
+  cat > "$W/yetki.plist" <<Y
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>ApplicationProperties</key><dict>
-<key>ApplicationPath</key><string>Applications/MaasHesapla.app</string>
-<key>Architectures</key><array><string>arm64</string></array>
-<key>CFBundleIdentifier</key><string>com.mglabs.maashesapla.ios</string>
-<key>CFBundleShortVersionString</key><string>$V</string>
-<key>CFBundleVersion</key><string>$B</string>
-<key>SigningIdentity</key><string>-</string>
-<key>Team</key><string>$TEAM_ID</string>
-</dict>
-<key>ArchiveVersion</key><integer>2</integer>
-<key>CreationDate</key><date>$(date -u +%Y-%m-%dT%H:%M:%SZ)</date>
-<key>Name</key><string>MaasHesapla</string>
-<key>SchemeName</key><string>MaasHesapla</string>
+<key>application-identifier</key><string>$TEAM_ID.$3</string>
+<key>com.apple.developer.team-identifier</key><string>$TEAM_ID</string>
+<key>get-task-allow</key><false/>
+<key>com.apple.security.application-groups</key><array><string>$G</string></array>
 </dict></plist>
-P
-cat > "$RUNNER_TEMP/export.plist" <<P
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>method</key><string>release-testing</string>
-<key>destination</key><string>export</string>
-<key>signingStyle</key><string>automatic</string>
-<key>teamID</key><string>$TEAM_ID</string>
-<key>thinning</key><string>&lt;none&gt;</string>
-<key>stripSwiftSymbols</key><true/>
-</dict></plist>
-P
-E="$RUNNER_TEMP/export"; rm -rf "$E"
-xcodebuild -exportArchive -archivePath "$A" -exportPath "$E" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-  -allowProvisioningUpdates -authenticationKeyPath "$ASC_PATH" -authenticationKeyID "$(echo "$ASC_KEY_ID" | tr -d '[:space:]')" -authenticationKeyIssuerID "$(echo "$ASC_ISSUER_ID" | tr -d '[:space:]')"
-cp "$E"/*.ipa "$OUT"
-# doğrula: imza sağlam mı, telefonlar profilde mi, widget grubu duruyor mu (UDID'ler yazdırılmaz)
-T="$RUNNER_TEMP/kontrol"; rm -rf "$T"; mkdir "$T"; unzip -q "$OUT" -d "$T"; X="$T/Payload/MaasHesapla.app"
-codesign --verify --deep --strict "$X"
+Y
+  codesign -f -s "$ID" --keychain "$K" --entitlements "$W/yetki.plist" --generate-entitlement-der "$1"
+}
+if [ -d "$X/Frameworks" ]; then find "$X/Frameworks" -maxdepth 1 -mindepth 1 -exec codesign -f -s "$ID" --keychain "$K" {} \; ; fi
+imzala "$X/PlugIns/VardiyaWidget.appex" "$RUNNER_TEMP/widget.mobileprovision" com.mglabs.maashesapla.ios.widget
+imzala "$X" "$RUNNER_TEMP/uygulama.mobileprovision" com.mglabs.maashesapla.ios
+codesign --verify --deep --strict --verbose=1 "$X"
+# profil ile imzanın yetkileri ve sertifikası uyuşuyor mu (UDID yazdırılmaz)
 for Q in "$X" "$X/PlugIns/VardiyaWidget.appex"; do
-  security cms -D -i "$Q/embedded.mobileprovision" > "$T/p.plist"
-  N=$(plutil -extract ProvisionedDevices raw -o - "$T/p.plist"); echo "$(basename "$Q"): profilde $N telefon, bitiş $(plutil -extract ExpirationDate raw -o - "$T/p.plist")"
-  test "$N" -ge "$CIHAZ"
-  codesign -d --entitlements - --xml "$Q" 2>/dev/null | grep -q "group.com.mglabs.maashesapla" || { echo "::error::$(basename "$Q"): uygulama grubu imzada yok (widget veri alamaz)"; exit 1; }
+  security cms -D -i "$Q/embedded.mobileprovision" > "$W/p.plist"
+  N=$(plutil -extract ProvisionedDevices raw -o - "$W/p.plist"); test "$N" -ge "$CIHAZ"
+  A=$(plutil -extract Entitlements.application-identifier raw -o - "$W/p.plist"); test "$A" = "$TEAM_ID.$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$Q/Info.plist")"
+  plutil -extract DeveloperCertificates.0 raw -o - "$W/p.plist" | base64 -d | cmp - "$RUNNER_TEMP/imza.cer"
+  echo "$(basename "$Q"): $N telefon, bitiş $(plutil -extract ExpirationDate raw -o - "$W/p.plist")"
 done
+(cd "$W" && /usr/bin/zip -qry "$OUT" Payload)
 echo "Ad Hoc imza doğrulandı"
