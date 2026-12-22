@@ -1,0 +1,73 @@
+name: MaasHesapla
+options:
+  bundleIdPrefix: com.mglabs
+  developmentLanguage: tr
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  MaasHesapla:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+      - path: Shared
+      - path: Assets.xcassets
+      - path: Sounds
+        buildPhase: resources
+    dependencies:
+      - target: VardiyaWidget
+        embed: true
+    resources:
+      - path: Build/index.html
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mglabs.maashesapla.ios
+        PRODUCT_NAME: MaasHesapla
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "MG Security PRO"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        # Sayfanın üstündeki koyu şeritte saat ve pil açık renkli görünsün
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+        INFOPLIST_KEY_UIViewControllerBasedStatusBarAppearance: "NO"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: App.entitlements
+        INFOPLIST_KEY_NSCameraUsageDescription: "Nöbet çizelgesinin fotoğrafını çekip vardiyalarını okumak için kamera kullanılır."
+        INFOPLIST_KEY_NSAlarmKitUsageDescription: "Vardiyalarından önce seni uyandıracak alarmları kurmak için."
+        INFOPLIST_KEY_CFBundleDevelopmentRegion: tr
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Vardiya çizelgeni resim olarak galerine kaydetmek için."
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+
+  VardiyaWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Shared
+      - path: Widget
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mglabs.maashesapla.ios.widget
+        PRODUCT_NAME: VardiyaWidget
+        INFOPLIST_FILE: Widget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Widget/Widget.entitlements
+        CODE_SIGNING_ALLOWED: NO
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES

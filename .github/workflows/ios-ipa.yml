@@ -1,0 +1,154 @@
+name: iOS IPA derle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "kaynak/**"
+      - "app/web/**"
+      - "app/src/main/assets/fonts/**"
+      - "app/src/main/assets/logo.png"
+      - "tools/make.js"
+      - "tools/ios-*"
+      - ".github/workflows/ios-ipa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  okuma:
+    uses: ./.github/workflows/okuma-testi.yml
+
+  build-ipa:
+    needs: okuma
+    runs-on: macos-15
+    steps:
+      # Yeni depoda sayaç 1'den başladı; sürümler 1.0.41'in devamı olsun
+      - name: Sürüm numarası
+        run: |
+          echo "NO=$((41 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION=1.0.$((41 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Maaş hesaplama arayüzünü üret
+        run: |
+          mkdir -p ios/Build
+          node tools/make.js kaynak/Maas_Hesapla.js ios/Build/index.html --version=$VERSION
+
+      - name: En yeni Xcode'u seç (AlarmKit için iOS 26 SDK)
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: XcodeGen kur
+        run: brew install xcodegen
+
+      - name: Xcode projesini oluştur
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: iOS uygulamasını derle
+        working-directory: ios
+        run: |
+          xcodebuild -project MaasHesapla.xcodeproj \
+            -scheme MaasHesapla \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            MARKETING_VERSION=$VERSION \
+            CURRENT_PROJECT_VERSION=$NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: IPA paketini oluştur
+        run: |
+          APP="ios/build/DerivedData/Build/Products/Release-iphoneos/MaasHesapla.app"
+          test -d "$APP"
+          cp ios/Build/index.html "$APP/index.html"
+          # Yazı tipleri ve logo (tanıtım ekranı ve başlıklar için)
+          mkdir -p "$APP/fonts"
+          cp app/src/main/assets/fonts/*.woff "$APP/fonts/"
+          cp app/src/main/assets/logo.png "$APP/logo.png"
+          # OpenCV (opencv.js 4.10): tablo çizgilerini bulmak için, çizelge okurken yüklenir
+          cp app/src/main/assets/opencv.js "$APP/opencv.js"
+          test -s "$APP/opencv.js"
+          test -s "$APP/index.html"
+          test -s "$APP/logo.png"
+          # Durum çubuğu yazıları açık renkli olsun (sayfanın üst şeridi koyu)
+          /usr/libexec/PlistBuddy -c "Delete :UIViewControllerBasedStatusBarAppearance" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :NSAlarmKitUsageDescription" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAlarmKitUsageDescription string Vardiyalarından önce seni uyandıracak alarmları kurmak için." "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivities" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryAddUsageDescription" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string Vardiya çizelgeni resim olarak galerine kaydetmek için." "$APP/Info.plist"
+          ls "$APP" "$APP/PlugIns"
+          # Uygulama grubu (widget ile veri paylaşımı) imzaya yazılsın: geçici (ad-hoc) imza.
+          # SideStore / LiveContainer kurarken kendi imzasını atar, bu yetkileri korur.
+          codesign -f -s - --entitlements ios/Widget/Widget.entitlements "$APP/PlugIns/VardiyaWidget.appex"
+          codesign -f -s - --entitlements ios/App.entitlements "$APP"
+          codesign -d --entitlements - "$APP" || true
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/zip -qry MaasHesapla-iOS.ipa Payload
+          rm -rf Payload
+          ls -l MaasHesapla-iOS.ipa
+
+      - name: Apple hesabını hazırla (telefonlar, uygulama kimlikleri)
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVICE_UDID: ${{ secrets.DEVICE_UDID }}
+        run: node tools/ios-hazirla.js
+
+      - name: Ad Hoc imzala
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash tools/ios-adhoc.sh ios/build/DerivedData/Build/Products/Release-iphoneos/MaasHesapla.app MG-Security-PRO-AdHoc.ipa
+
+      - name: Anahtarı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+      - name: IPA dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaasHesapla-iOS-IPA
+          path: |
+            MaasHesapla-iOS.ipa
+            MG-Security-PRO-AdHoc.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Kurulum bilgisi (telefona Safari'den kurmak için)
+        run: node tools/ios-sayfa.js
+
+      - name: Sürüm olarak yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ios-v$VERSION" MG-Security-PRO-AdHoc.ipa MaasHesapla-iOS.ipa sayfa/manifest.plist --target "$GITHUB_SHA" --latest=false \
+            --title "Maaş Hesapla iOS $VERSION" --notes "Ad Hoc sürümü kurulum sayfasından kurulur: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/ · İmzasız sürüm (MaasHesapla-iOS.ipa) SideStore ya da LiveContainer içindir."
+
+      - name: Kurulum sayfasını güncelle
+        run: |
+          cp app/src/main/assets/logo.png sayfa/logo.png
+          cd sayfa && git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kurulum sayfası $VERSION"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

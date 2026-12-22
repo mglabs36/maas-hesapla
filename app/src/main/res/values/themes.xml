@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bar</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">#1E4FA3</item>
+        <item name="android:colorPrimary">#1E4FA3</item>
+    </style>
+    <style name="AlarmTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/alarmbg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/alarmbg</item>
+    </style>
+    <color name="alarmbg">#0B1220</color>
+    <color name="bg">#F2F4F9</color>
+    <color name="bar">#F2F4F9</color>
+    
+</resources>

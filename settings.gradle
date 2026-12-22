@@ -1,0 +1,13 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google(); mavenCentral()
+        // Tesseract4Android (çizelge okuma) JitPack üzerinden
+        maven { url = uri('https://jitpack.io') }
+    }
+}
+rootProject.name = 'MaasHesapla'
+include ':app'

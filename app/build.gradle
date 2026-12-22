@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = (System.getenv('SURUM_NO') ?: '1').toInteger()
+// İmza anahtarı depoda durmaz: GitHub Secrets'taki ANDROID_SIGNING'den derleme sırasında yazılır (tools/android-imza.sh)
+def imza = System.getenv('IMZA_DOSYASI')
+
+android {
+    namespace 'com.mglabs.maashesapla'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.mglabs.maashesapla'
+        minSdk 26
+        targetSdk 34
+        versionCode runNo
+        versionName "1.0.${runNo}"
+        // Yalnızca telefon işlemcileri (metin tanıma kitaplığı APK'yı büyütmesin)
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    // Sabit imza: her yeni sürüm eskisinin üzerine kurulur, kayıtların silinmez.
+    signingConfigs {
+        release {
+            if (imza) {
+                storeFile file(imza)
+                storePassword System.getenv('IMZA_SIFRESI')
+                keyAlias 'maas'
+                keyPassword System.getenv('IMZA_SIFRESI')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig imza ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources { noCompress 'traineddata' }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    // Vardiya çizelgesi fotoğrafını cihaz içinde okumak için (internet gerekmez)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // ML Kit eski kotlin-stdlib-jdk7/jdk8 getiriyor; tek sürüme hizala (çift sınıf hatası olmasın)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    // Çizelgeyi okumak için Tesseract (Türkçe + İngilizce modelleri assets/tessdata içinde; internet gerekmez)
+    implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
+}
+
+// Uygulama sayfasını (assets/index.html) her derlemeden önce yeniden üret.
+// Node.js kurulu değilse depodaki hazır index.html kullanılır.
+tasks.register('sayfayiUret') {
+    def root = rootProject.projectDir
+    def out = new File(root, 'app/src/main/assets/index.html')
+    doLast {
+        try {
+            def p = ['node', new File(root, 'tools/make.js').path, new File(root, 'kaynak/Maas_Hesapla.js').path, out.path].execute(null, root)
+            p.waitForProcessOutput(System.out, System.err)
+            if (p.exitValue() != 0) throw new GradleException('tools/make.js hata verdi')
+        } catch (IOException ignored) {
+            if (!out.exists()) throw new GradleException('Node.js bulunamadı ve app/src/main/assets/index.html yok.')
+            logger.warn('Node.js bulunamadı; hazır index.html kullanılıyor (ui.js değişiklikleri için Node.js kurun).')
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn 'sayfayiUret' }

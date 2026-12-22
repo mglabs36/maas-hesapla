@@ -1,0 +1,18 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+.idea/
+*.iml
+.DS_Store
+local.properties
+build-pwa/
+
+# İmza anahtarları ve üretilen sayfa depoya girmez
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+app/src/main/assets/index.html

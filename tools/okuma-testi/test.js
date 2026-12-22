@@ -1,0 +1,110 @@
+// Çizelge okuma testi: kayıtlı Mayıs 2026 okumasını uygulamanın kendi koduyla Chrome'da yeniden çalıştırır ve
+// doğru tabloyla karşılaştırır. Hata çıkarsa sürüm yayınlanmaz (.github/workflows/okuma-testi.yml).
+// İsimler ve firma adı uydurmadır. Telefonun yazı tanıması değil, onun kayıtlı sonucu kullanılır.
+// Kullanım: npm i --no-save puppeteer-core && node tools/okuma-testi/test.js   (CHROME=/yol/chrome)
+const fs = require('fs'), path = require('path'), os = require('os');
+const { execFileSync } = require('child_process');
+let pp; try { pp = require('puppeteer-core'); } catch (e) { pp = require(process.env.PUPPETEER || 'puppeteer'); }
+const root = path.join(__dirname, '../..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'okuma-'));
+const D = JSON.parse(fs.readFileSync(path.join(__dirname, 'veri.json'), 'utf8'));
+const IMG = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'cizelge.jpg')).toString('base64');
+const CNT = { 1: '6667888866888886676777667666666', 2: '6'.repeat(31), 3: '0001000000000000010111001000000' };
+const ORDER = [D.ben, ...D.dogru.map((_, i) => i).filter((i) => i !== D.ben)]; // uygulama önce kullanıcının satırını işler
+
+// wrong: en çok kaç yanlış, silent: bunlardan kaçı işaretsiz olabilir, guess: doğru ama turuncu, me: kullanıcının satırında yanlış
+const CASES = [
+  { t: 'Olduğu gibi', max: { wrong: 0, silent: 0, guess: 8, me: 0 } },
+  { t: 'Günlük toplamlar okunmuş', cnt: 1, max: { wrong: 0, silent: 0, guess: 8, me: 0 } },
+  { t: 'Satır toplamları fotoğrafta yok', cnt: 1, noTotals: true, max: { wrong: 2, silent: 2, guess: 22, me: 0 } },
+  { t: 'Gün numaraları okunamamış', noDays: true, max: { wrong: 2, silent: 0, guess: 12, me: 0 } },
+  ...[22, 33, 44].map((seed) => ({ t: `Bozulmuş okuma (${seed})`, cnt: 0.8, seed, max: { wrong: 12, silent: 2, guess: 40, me: 2 } })),
+];
+
+(async () => {
+  execFileSync('node', [path.join(root, 'tools/make.js'), path.join(root, 'kaynak/Maas_Hesapla.js'), path.join(dir, 'index.html')]);
+  fs.copyFileSync(path.join(root, 'app/src/main/assets/opencv.js'), path.join(dir, 'opencv.js'));
+  const br = await pp.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', protocolTimeout: 600000, args: ['--no-sandbox', '--allow-file-access-from-files'] });
+  let bad = 0;
+  const fail = (m) => { bad++; console.log('  HATA: ' + m); };
+  const open = async (init) => {
+    const ctx = await br.createBrowserContext(), pg = await ctx.newPage(), errs = [];
+    pg.on('pageerror', (e) => errs.push(e.message));
+    if (init) await pg.evaluateOnNewDocument(init);
+    await pg.goto('file://' + dir + '/index.html');
+    await pg.waitForFunction(() => window.__VD, { timeout: 30000 });
+    return { pg, errs, close: () => ctx.close() };
+  };
+
+  for (const cs of CASES) {
+    const { pg, errs, close } = await open();
+    const out = await pg.evaluate(async (D, img, cs, CNT) => {
+      let seed = cs.seed || 1; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+      const ALL = ['1', '2', '3', 'OFF', 'Yİ', 'BT', 'Mİ'];
+      const codes = D.codes.map((v) => { if (!cs.seed) return v; const r = rnd(); return r < 0.25 ? null : r < 0.3 ? ALL[Math.floor(rnd() * ALL.length)] : v; });
+      let words = D.words;
+      if (cs.noTotals) words = words.filter((w) => w.x < 1628);
+      if (cs.noDays) words = words.filter((w) => !(w.y < 160 && w.x > 420 && /^[^A-Za-zÇĞİÖŞÜçğıöşü]*\d+[^A-Za-z]*$/.test(w.t)));
+      if (cs.seed) words = words.filter((w) => !(w.x > 440 && w.x < 1630 && w.y > 125 && w.y < 800) || rnd() >= 0.15);
+      window.__vReplay = (ri, d) => codes[ri * 31 + d - 1];
+      if (cs.cnt) window.__vReplayCnt = (k, d) => { const r = rnd(); return r < cs.cnt ? +CNT[k][d - 1] + (cs.cnt < 1 && r < 0.03 ? 1 : 0) : null; };
+      window.__VD.V().name = D.ad;
+      await window.__VD._t.onOcr({ ok: true, words, img, w: D.w, h: D.h });
+      return { col: window.__vcol, cells: (window.__vdbg || []).map((c) => [c.d, c.c.R.r.cells[c.d] || null, !!(c.c.R.r.guess && c.c.R.r.guess[c.d])]) };
+    }, D, IMG, cs, CNT);
+    const r = { wrong: 0, silent: 0, guess: 0, me: 0 }, list = [];
+    out.cells.forEach(([d, got, g], i) => {
+      const row = Math.floor(i / 31), v = D.dogru[ORDER[row]].split(' ')[d - 1], want = v === '-' ? null : v;
+      if (got !== want) { r.wrong++; if (!g) r.silent++; if (!row) r.me++; list.push(`satır ${ORDER[row] + 1} gün ${d}: ${want} yerine ${got}${g ? ' (işaretli)' : ''}`); } else if (g) r.guess++;
+    });
+    console.log(`${cs.t}: ${out.cells.length} hücre, yanlış ${r.wrong} (işaretsiz ${r.silent}), doğru ama turuncu ${r.guess}`);
+    if (out.cells.length !== D.dogru.length * 31) fail('satır sayısı değişti');
+    for (const k of Object.keys(cs.max)) if (r[k] > cs.max[k]) { fail(`${k} ${r[k]} > ${cs.max[k]}`); list.slice(0, 15).forEach((x) => console.log('    ' + x)); }
+    if (cs.cnt && !(out.col && out.col.ex === D.sayimdisi && out.col.use.length === 3)) fail('günlük toplamlar kullanılmadı: ' + JSON.stringify(out.col));
+    if (errs.length) fail('sayfa hatası: ' + errs.join(' | '));
+    await close();
+  }
+
+  // Yedek hatırlatması: her ay kurulur; o ay yedek alındıysa kurulmaz; kapatılınca kurulmaz
+  {
+    const { pg, errs, close } = await open(() => { window.__calls = []; window.Android = { vardiyaSync: (s) => window.__calls.push(JSON.parse(s)), haptic: () => {}, version: () => 'test', notifPerm: () => {}, shareFile: () => { window.__shared = true; } }; });
+    const o = await pg.evaluate(async () => {
+      const ids = () => window.__VD.plan().notifs.filter((x) => x.id.startsWith('yedek')).map((x) => new Date(x.at).getMonth());
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const a = ids();
+      A.backup(); await wait(400); document.querySelector('.sheet [data-o="1"]').click(); await wait(700);
+      const b = ids(), shared = !!window.__shared;
+      A.backupRemSet(); await wait(400); document.querySelector('#br_on').checked = false;
+      [...document.querySelectorAll('.sheet button')].find((x) => x.textContent.trim() === 'Kaydet').click(); await wait(700);
+      return { a, b, shared, c: ids(), month: new Date().getMonth(), synced: window.__calls.length };
+    });
+    console.log('Yedek hatırlatması:', JSON.stringify(o));
+    if (o.a.length < 2 || !o.shared || o.b.includes(o.month) || o.b.length < 2 || o.c.length || !o.synced) fail('yedek hatırlatması beklendiği gibi değil');
+    if (errs.length) fail('sayfa hatası: ' + errs.join(' | '));
+    await close();
+  }
+  // OR'lu satır toplamı, dini bayramlar, fotoğraf kalitesi, ay/yıl dökümü
+  {
+    const { pg, errs, close } = await open();
+    const o = await pg.evaluate(async (img) => {
+      const { C, photoIssues, statRows } = window.__VD._t;
+      const cells = { 1: 'OR', 2: 'OR', 3: '1', 4: '2' }, tt = (g) => ({ g, n: 1, t: g + 1, h: null });
+      const blur = await new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.filter = 'blur(5px)'; g.drawImage(im, 0, 0); res(c.toDataURL('image/jpeg', 0.9)); }; im.src = img; });
+      const st = statRows([
+        { y: 2026, m: 5, r: { cells: { 1: '1', 2: '2', 3: '1+2' }, team: [{ n: 'KEMAL AY', c: { 1: '1', 2: '1', 3: '2' } }, { n: 'VELİ ÇETİN', c: { 1: '2' } }, { n: 'CEM TOK', c: { 1: 'OR', 2: 'OFF', 3: '3' } }] } },
+        { y: 2026, m: 6, r: { cells: { 1: '2' }, team: [{ n: 'KEMAL', c: { 1: '2' } }, { n: 'VELI CETİN', c: { 1: '1' } }] } },
+      ]).map((p) => [p.me ? 'ben' : p.n, p.g, p.s, Object.keys(p.by).length]);
+      return { fits: [C.fits(cells, tt(1)), C.fits(cells, tt(3)), C.fits(cells, tt(2))], dini: [2027, 2040, 2050, 2051].map((y) => C.hasDini(y)), net: (await photoIssues(img)).length, bulanik: (await photoIssues(blur)).length, st };
+    }, IMG);
+    console.log('Ek kontroller:', JSON.stringify(o));
+    if (JSON.stringify(o.fits) !== '[true,true,false]') fail('OR toplam kontrolü');
+    if (JSON.stringify(o.dini) !== '[true,true,true,false]') fail('dini bayram yılları');
+    if (o.net || !o.bulanik) fail('fotoğraf kalite uyarısı');
+    if (JSON.stringify(o.st) !== JSON.stringify([['ben', 2, 3, 2], ['KEMAL AY', 2, 2, 2], ['VELİ ÇETİN', 1, 1, 2], ['CEM TOK', 2, 0, 1]])) fail('gündüz/gece dökümü');
+    if (errs.length) fail('sayfa hatası: ' + errs.join(' | '));
+    await close();
+  }
+  await br.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(bad ? `\nTEST BAŞARISIZ (${bad} hata)` : '\nTest geçti');
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
