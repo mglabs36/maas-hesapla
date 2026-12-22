@@ -38,7 +38,7 @@ function CIZELGE() {
     OR: { t: 'Oryantasyon', kind: 'shift', s: '07:00', e: '19:00', c: 'day', as: '1' },
     // Aynı gün hem gündüz hem gece (24 saat): iki vardiya sayılır
     '1+2': { t: '24 saat (gündüz + gece)', kind: 'shift', s: '07:00', e: '07:00', c: 'h24', n: 2, parts: ['1', '2'], po: [0, 0] },
-    OFF: { t: 'Boş gün', kind: 'off', c: 'off' },
+    OFF: { t: 'OFF', kind: 'off', c: 'off' },
     'Yİ': { t: 'Yıllık izin', kind: 'izin', c: 'leave' },
     // Bayram tatili: çalışılmayan bayram günü, izin günü gibi 7,5 saat sayılır (yıllık izin hakkından düşmez)
     BT: { t: 'Bayram tatili', kind: 'izin', c: 'leave' },

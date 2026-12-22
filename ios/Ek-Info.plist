@@ -2,12 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Siri'nin uygulamayı tanıdığı kolay söylenen ad (ana ekrandaki ad değişmez) -->
+	<key>CFBundleSpokenName</key>
+	<string>Vardiya</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array><string>shortcuts</string></array>
 	<!-- Siri'de uygulamanın takma adları: "Yarın vardiyam var mı", "Yarın izinli miyim", "Bu ay maaşım ne kadar" -->
 	<key>INAlternativeAppNames</key>
 	<array>
-		<dict><key>INAlternativeAppName</key><string>Vardiyam</string></dict>
-		<dict><key>INAlternativeAppName</key><string>İzinli</string></dict>
-		<dict><key>INAlternativeAppName</key><string>Maaşım</string></dict>
+		<dict><key>INAlternativeAppName</key><string>Vardiyam</string><key>INAlternativeAppNamePronunciationHint</key><string>vardiyam</string></dict>
+		<dict><key>INAlternativeAppName</key><string>İzinli</string><key>INAlternativeAppNamePronunciationHint</key><string>izinli</string></dict>
+		<dict><key>INAlternativeAppName</key><string>Maaşım</string><key>INAlternativeAppNamePronunciationHint</key><string>maaşım</string></dict>
 	</array>
 </dict>
 </plist>

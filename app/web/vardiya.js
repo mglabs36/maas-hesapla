@@ -13,7 +13,7 @@ function VARDIYA(X) {
   const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const DSH = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
   const fmtHM = (m) => `${p2(Math.floor(((m % 1440) + 1440) % 1440 / 60))}:${p2(((m % 60) + 60) % 60)}`;
-  const KIND_T = { shift: 'Çalışılan vardiya', izin: 'Yıllık izin gibi sayılır', off: 'Boş gün (hafta tatili)', none: 'Hesaba girmez' };
+  const KIND_T = { shift: 'Çalışılan vardiya', izin: 'Yıllık izin gibi sayılır', off: 'OFF (hafta tatili)', none: 'Hesaba girmez' };
   const caps = (() => { try { return JSON.parse(nat('caps') || '{}') || {}; } catch (e) { return {}; } })();
   const NATIVE = !!(N && typeof N.scanSheet === 'function');
 
@@ -266,9 +266,9 @@ function VARDIYA(X) {
   // ----- Ortak parçalar -----
   const codeCls = (code) => (code ? `k-${def(code).c || 'other'}` : 'k-empty');
   const chip = (code, extra = '') => `<span class="v-code ${codeCls(code)}${extra}">${esc(code ? short(code) : '·')}</span>`;
-  // Takvimde gündüz güneş, gece ay ile gösterilir; çizelgedeki öteki kodlar olduğu gibi yazılır
+  // Takvimde gündüz güneş ve 1, gece ay ve 2 ile gösterilir; çizelgedeki öteki kodlar olduğu gibi yazılır
   const SYM = { 1: 'sun', 2: 'moon' };
-  const sym = (c) => (!c ? '–' : SYM[c] ? ic(SYM[c]) : c === '1+2' || c === '2+1' ? ic('sun') + ic('moon') : c === 'OFF' ? 'Boş' : esc(short(c)));
+  const sym = (c) => (!c ? '–' : SYM[c] ? ic(SYM[c]) + c : esc(short(c)));
   const symChip = (c) => `<span class="v-code ${codeCls(c)}" title="${esc(c ? def(c).t : '')}">${sym(c)}</span>`;
   function calGrid(y, m, cells, o = {}) {
     const N0 = C.daysIn(y, m);
@@ -450,7 +450,7 @@ function VARDIYA(X) {
     }
     const sm = summary(y, m);
     h += `<div class="card v-calcard">${calGrid(y, m, rec.cells, { flags: (d) => (rec.edited && rec.edited[d] ? '<em class="ed"></em>' : '') + (rec.fm && rec.fm[d] ? '<em class="fmb">FM</em>' : '') + (V().swaps.some((x) => x.ym === ymKey(y, m) && x.d === d) ? '<em class="swp"></em>' : '') })}`
-      + `<div class="v-count"><span class="c-g">${ic('sun')}<b>${sm.g}</b> gündüz</span><span class="c-n">${ic('moon')}<b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> boş gün</span>${sm.izin ? `<span><b>${sm.izin}</b> yıllık izin</span>` : ''}${sm.none ? `<span><b>${sm.none}</b> diğer</span>` : ''}</div></div>`;
+      + `<div class="v-count"><span class="c-g">${ic('sun')}<b>${sm.g}</b> gündüz</span><span class="c-n">${ic('moon')}<b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> OFF</span>${sm.izin ? `<span><b>${sm.izin}</b> yıllık izin</span>` : ''}${sm.none ? `<span><b>${sm.none}</b> diğer</span>` : ''}</div></div>`;
     // Maaş: Hesapla sayfasındaki rakamın aynısı
     const P = projection(y, m);
     if (P.elle || !X.draftOf(y, m)) setTimeout(() => autoSync(false), 0);
@@ -2230,7 +2230,7 @@ function VARDIYA(X) {
     row({ icon: 'person', color: 'gold', title: 'Çizelgedeki adın', sub: myName() || 'Ayarlanmadı', act: 'A.vName()' }),
     row({ icon: 'tune', color: 'teal', title: 'Kodlar ve vardiya saatleri', act: "A.push('v_codes')" }),
     row({ icon: 'edit', color: 'blue', title: 'Fotoğrafı eklerken kırp', trail: toggle(!!V().crop, 'A.vCrop(this.checked)') }),
-    row({ icon: 'history', color: 'gray', title: 'Değişiklikler ve takaslar', act: "A.push('v_log')" }),
+    row({ icon: 'history', color: 'gray', title: 'Değişiklik geçmişi', act: "A.push('v_log')" }),
   ];
   const COLORS = [['day', 'Sarı'], ['night', 'Lacivert'], ['mid', 'Yeşil'], ['leave', 'Açık yeşil'], ['sick', 'Kırmızı'], ['unpaid', 'Turuncu'], ['other', 'Mor'], ['off', 'Gri']];
   function usedDays(k) { let n = 0; for (const r of Object.values(V().months)) for (const c of Object.values(r.cells)) if (c === k) n++; return n; }
@@ -2349,16 +2349,16 @@ function VARDIYA(X) {
   const toggle = (on, act, dis) => `<label class="v-sw${dis ? ' dis' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} onchange="${act}"><i></i></label>`;
   function logView() {
     const L = V().log;
-    let h = topBar('Değişiklikler ve takaslar', { back: true, actions: L.length || V().swaps.length ? iconBtn('del', 'A.vLogClear()', 'Tümünü temizle', 'soft') : '' });
+    let h = topBar('Değişiklik geçmişi', { back: true, actions: L.length || V().swaps.length ? iconBtn('del', 'A.vLogClear()', 'Tümünü temizle', 'soft') : '' });
     const sw = V().swaps;
-    if (sw.length) h += secH('Takaslar') + card(...sw.slice(0, 40).map((s, i) => { const p = ymParse(s.ym); return row({ icon: 'reset', color: 'purple', title: `${s.d} ${AYLAR[p.m - 1]} · ${short(s.from || '–')} → ${short(s.to || '–')}`, sub: `${s.with ? `${s.with} ile` : 'Takas'}${s.note ? ` · ${s.note}` : ''}`, act: `A.vSwapDel(${i})`, trail: `<span class="chev">${ic('del')}</span>` }); }));
+    if (sw.length) h += secH('Nöbet değişimleri') + card(...sw.slice(0, 40).map((s, i) => { const p = ymParse(s.ym); return row({ icon: 'reset', color: 'purple', title: `${s.d} ${AYLAR[p.m - 1]} · ${short(s.from || '–')} → ${short(s.to || '–')}`, sub: `${s.with ? `${s.with} ile` : 'Nöbet değişimi'}${s.note ? ` · ${s.note}` : ''}`, act: `A.vSwapDel(${i})`, trail: `<span class="chev">${ic('del')}</span>` }); }));
     h += secH('Geçmiş');
     if (!L.length) return h + '<p class="foot">Henüz değişiklik yok.</p>';
     h += '<p class="foot">Bir kayda dokunarak silebilirsin. Kayıtları silmek takvimdeki vardiyaları değiştirmez.</p>';
     h += card(...L.slice(0, 80).map((x, i) => {
       const p = ymParse(x.ym);
       const it = x.items.slice(0, 6).map((c) => `${c.d}: ${short(c.from || '–')}→${short(c.to || '–')}`).join(' · ') + (x.items.length > 6 ? ` · +${x.items.length - 6}` : '');
-      const t = { import: 'Fotoğraftan eklendi', update: 'Yeni çizelgeyle güncellendi', edit: 'Elle değiştirildi', swap: 'Takas', manual: 'Elle dolduruldu' }[x.kind] || 'Değişiklik';
+      const t = { import: 'Fotoğraftan eklendi', update: 'Yeni çizelgeyle güncellendi', edit: 'Elle değiştirildi', swap: 'Nöbet değişimi', manual: 'Elle dolduruldu' }[x.kind] || 'Değişiklik';
       return row({ icon: x.kind === 'edit' ? 'edit' : x.kind === 'swap' ? 'reset' : 'upload', color: x.kind === 'update' ? 'gold' : 'gray', title: `${ymLabel(p.y, p.m)} · ${t}`, sub: `${new Date(x.at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${it ? ' · ' + it : ''}${x.note ? ' · ' + x.note : ''}`, act: `A.vLogDel(${i})`, trail: `<span class="chev">${ic('del')}</span>` });
     }));
     return h;
@@ -2436,9 +2436,9 @@ function VARDIYA(X) {
     const dt = new Date(p.y, p.m - 1, d);
     const hol = C.holidays(p.y)[`${p.m}-${d}`];
     let h = topBar(`${d} ${AYLAR[p.m - 1]} ${DAYS[dt.getDay()]}`, { back: true, over: `${ymLabel(p.y, p.m)} · ekip` });
-    h += `<div class="v-two"><button class="tap" onclick="A.push('v_swap','${ym}')">${ic('reset')}Takas bul</button><button class="tap" onclick="A.push('v_stats','${ym}')">${ic('trend')}Kim kaç gün çalıştı</button></div>`;
+    h += `<div class="v-two"><button class="tap" onclick="A.push('v_swap','${ym}')">${ic('swap')}<span><b>Nöbet değişimi</b><em>Değişime uygun kişiler</em></span></button><button class="tap" onclick="A.push('v_stats','${ym}')">${ic('trend')}<span><b>Nöbet sayıları</b><em>Kim kaç gün çalıştı</em></span></button></div>`;
     h += `<div class="v-tdays" id="v_tdays">${Array.from({ length: N0 }, (_, i) => { const x = new Date(p.y, p.m - 1, i + 1); const mine = r.cells[i + 1]; return `<button class="tap${i + 1 === d ? ' on' : ''}${(x.getDay() + 6) % 7 >= 5 ? ' we' : ''}" onclick="A.vTeamDay(${i + 1})"><em>${DSH[(x.getDay() + 6) % 7]}</em><b>${i + 1}</b>${mine ? `<i class="${codeCls(mine)}"></i>` : '<i></i>'}</button>`; }).join('')}</div>`;
-    h += `<div class="v-tsum"><div class="k-day"><b>${G.day.length}</b><span>Gündüz</span></div><div class="k-night"><b>${G.night.length}</b><span>Gece</span></div><div class="k-off"><b>${G.off.length}</b><span>Boş gün</span></div>${G.other.length ? `<div class="k-leave"><b>${G.other.length}</b><span>Diğer</span></div>` : ''}</div>`;
+    h += `<div class="v-tsum"><div class="k-day"><b>${G.day.length}</b><span>Gündüz</span></div><div class="k-night"><b>${G.night.length}</b><span>Gece</span></div><div class="k-off"><b>${G.off.length}</b><span>OFF</span></div>${G.other.length ? `<div class="k-leave"><b>${G.other.length}</b><span>Diğer</span></div>` : ''}</div>`;
     if (hol) h += `<p class="v-hol solo">${ic('star')}${esc(hol.t)}${hol.k === 'h' ? ' (13:00’ten sonra)' : ''}</p>`;
     const sec = (title, sub0, list) => {
       if (!list.length) return '';
@@ -2449,11 +2449,11 @@ function VARDIYA(X) {
       }).join('');
       return secH(title, `<em>${list.length} kişi${sub0 ? ' · ' + sub0 : ''}</em>`) + `<div class="card v-tlist">${rows}</div>`;
     };
-    h += sec('Gündüz', '1 ve 3', G.day) + sec('Gece', '2', G.night) + sec('Boş gün', '', G.off) + sec('Diğer', 'izin / rapor', G.other);
+    h += sec('Gündüz', '1 ve 3', G.day) + sec('Gece', '2', G.night) + sec('OFF', '', G.off) + sec('Diğer', 'izin / rapor', G.other);
     setTimeout(() => { const el = document.querySelector('#v_tdays .on'); if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
     return h + '<p class="foot">Gündüze 1, OR (oryantasyon) ve 3 (07:00–17:00), geceye 2 kodlu çalışanlar sayılır. 24 saat (1+2) çalışan iki listede de, kendi saatleriyle görünür. Güvenlik müdürü bu listede gösterilmez, çizelge tablosunda görünür.</p>';
   }
-  // ===== Takas için uygun kişi =====
+  // ===== Nöbet değişimine uygun kişiler =====
   // Bir gün için boşta olanlar ve karşı vardiyada olanlar; önceki / sonraki vardiyayla arasındaki dinlenme hesaplanır.
   const pKey = (n) => C.up(n || '').replace(/[^A-Z]/g, '');
   const sameName = (a, b) => { const A = pKey(a), B = pKey(b); return A === B || (A.length >= 5 && B.length >= 5 && C.sim(A, B) >= 0.85); };
@@ -2494,7 +2494,7 @@ function VARDIYA(X) {
   }
   function swapView(arg) {
     const [ym, d0] = String(arg || '').split('|'), p = ymParse(ym), r = V().months[ym];
-    if (!r) return topBar('Takas', { back: true });
+    if (!r) return topBar('Nöbet değişimi', { back: true });
     const N0 = C.daysIn(p.y, p.m), isS = (d) => r.cells[d] && def(r.cells[d]).kind === 'shift';
     const now = new Date(), td = now.getFullYear() === p.y && now.getMonth() + 1 === p.m ? now.getDate() : 1;
     let d = ui.swapYm === arg && ui.swapDay ? ui.swapDay : +d0 || 0;
@@ -2502,7 +2502,7 @@ function VARDIYA(X) {
     if (d > N0) d = td;
     ui.swapYm = arg; ui.swapDay = d;
     const S = swapList(p.y, p.m, d), dt = new Date(p.y, p.m - 1, d);
-    let h = topBar(`${d} ${AYLAR[p.m - 1]} ${DAYS[dt.getDay()]}`, { back: true, over: 'Takas için uygun kişiler' });
+    let h = topBar(`${d} ${AYLAR[p.m - 1]} ${DAYS[dt.getDay()]}`, { back: true, over: 'Nöbet değişimine uygun kişiler' });
     h += `<div class="v-tdays" id="v_tdays">${Array.from({ length: N0 }, (_, i) => { const x = new Date(p.y, p.m - 1, i + 1), c = r.cells[i + 1]; return `<button class="tap${i + 1 === d ? ' on' : ''}${(x.getDay() + 6) % 7 >= 5 ? ' we' : ''}" onclick="A.vSwapDay(${i + 1})"><em>${DSH[(x.getDay() + 6) % 7]}</em><b>${i + 1}</b><i class="${c ? codeCls(c) : ''}"></i></button>`; }).join('')}</div>`;
     setTimeout(() => { const el = document.querySelector('#v_tdays .on'); if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
     if (!S) return h + `<div class="card"><div class="empty">${tile('event', 'gray')}<b>Bu gün çalışmıyorsun</b><span>Değiştirmek istediğin vardiya gününü yukarıdan seç.</span></div></div>`;
@@ -2705,7 +2705,7 @@ function VARDIYA(X) {
       const note = (rec.notes && rec.notes[d]) || '';
       const extra = `<div class="v-dx">${hol ? `<p class="v-hol">${ic('star')}${esc(hol.t)}${hol.k === 'h' ? ' (13:00’ten sonra)' : ''}</p>` : ''}${tm ? `<p class="v-with"><b>Seninle:</b> ${tm.list.length ? esc(tm.list.map((p) => p.n + (p.c !== tm.code ? ` (${p.c})` : '')).join(', ')) : 'kimse yok'}</p>` : ''}`
         + `<label class="row v-dr"><input type="checkbox" id="vd_fm" ${rec.fm && rec.fm[d] ? 'checked' : ''}><div class="row-t"><b>FM (fazla mesai) günü</b></div></label>`
-        + `<label class="row v-dr"><input type="checkbox" id="vd_sw" onchange="this.closest('.sh-c').querySelector('#vd_swf').hidden=!this.checked"><div class="row-t"><b>Bu değişiklik bir takas</b><span>Kiminle değiştiğini kaydet</span></div></label>`
+        + `<label class="row v-dr"><input type="checkbox" id="vd_sw" onchange="this.closest('.sh-c').querySelector('#vd_swf').hidden=!this.checked"><div class="row-t"><b>Bu bir nöbet değişimi</b><span>Kiminle değiştiğini kaydet</span></div></label>`
         + `<div class="v-swf" id="vd_swf" hidden>${names.length ? `<label class="field"><span class="f-l">Kiminle</span><span class="inp"><select id="vd_with"><option value="">Seç…</option>${names.map((n) => `<option>${esc(n)}</option>`).join('')}<option value="__">Başka biri</option></select></span></label>` : ''}${field('vd_withT', names.length ? 'Ad (listede yoksa)' : 'Kiminle', '', '', 'text', 'Örn. Ahmet Yılmaz')}</div>`
         + field('vd_note', 'Not', note, '', 'text', 'İsteğe bağlı') + '</div>';
       const r = await codeSheet(cur, { title: `${d} ${AYLAR[m - 1]} ${DAYS[dt.getDay()]}`, text: cur ? `Şu an: ${label(cur)}` : 'Bu gün boş', clear: true, stay: true, extra, actions: [CANCEL, { t: 'Kaydet', v: 1, primary: true }] });
@@ -2723,7 +2723,7 @@ function VARDIYA(X) {
       rec.notes = rec.notes || {}; if (nt) rec.notes[d] = nt; else delete rec.notes[d];
       if (changed) {
         rec.edited = rec.edited || {}; rec.edited[d] = true;
-        if (isSw) { V().swaps.unshift({ at: new Date().toISOString(), ym: ymKey(y, m), d, from: cur, to, with: w, note: nt }); addLog('swap', ymKey(y, m), [{ d, from: cur, to }], w ? `${w} ile takas` : 'Takas'); }
+        if (isSw) { V().swaps.unshift({ at: new Date().toISOString(), ym: ymKey(y, m), d, from: cur, to, with: w, note: nt }); addLog('swap', ymKey(y, m), [{ d, from: cur, to }], w ? `${w} ile nöbet değişimi` : 'Nöbet değişimi'); }
         else addLog('edit', ymKey(y, m), [{ d, from: cur, to }], nt);
       }
       save(); X.rerender();
@@ -2983,7 +2983,7 @@ function VARDIYA(X) {
     vCrop(on) { V().crop = on; save(); X.rerender(); },
     vLogDel(i) { V().log.splice(i, 1); save(); X.rerender(); },
     async vLogClear() {
-      if (!(await confirmS('Geçmiş temizlensin mi?', 'Bütün değişiklik ve takas kayıtları silinir. Takvimdeki vardiyalar değişmez.', 'Temizle', true, 'del'))) return;
+      if (!(await confirmS('Geçmiş temizlensin mi?', 'Bütün değişiklik kayıtları silinir. Takvimdeki vardiyalar değişmez.', 'Temizle', true, 'del'))) return;
       V().log = []; V().swaps = []; save(); X.rerender();
     },
     vTest(kind) {
@@ -3020,7 +3020,7 @@ function VARDIYA(X) {
     },
     vSwapDel(i) {
       const s = V().swaps[i]; if (!s) return;
-      confirmS('Takas kaydı silinsin mi?', 'Yalnızca kayıt silinir; takvimdeki gün değişmez.', 'Sil', true, 'del').then((ok) => { if (!ok) return; V().swaps.splice(i, 1); save(); X.rerender(); });
+      confirmS('Nöbet değişimi kaydı silinsin mi?', 'Yalnızca kayıt silinir; takvimdeki gün değişmez.', 'Sil', true, 'del').then((ok) => { if (!ok) return; V().swaps.splice(i, 1); save(); X.rerender(); });
     },
     vLeaveYear(y) { ui.logYear = y; X.rerender(); },
     async vLeaveSet() {

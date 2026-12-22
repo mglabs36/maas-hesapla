@@ -13,6 +13,7 @@ targets:
       - path: Sources
       - path: Shared
       - path: Assets.xcassets
+      - path: Dil
       - path: Sounds
         buildPhase: resources
     dependencies:

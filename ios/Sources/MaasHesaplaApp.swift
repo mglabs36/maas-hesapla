@@ -48,7 +48,8 @@ struct AppWebView: UIViewRepresentable {
             siriSync: function (json) { post('siriSync', [String(json)]); },
             updateCheck: function () { post('updateCheck', []); },
             updateInstall: function () { post('updateInstall', []); },
-            cloudSave: function (id, json) { post('cloudSave', [String(id), String(json)]); },
+            cloudSave: function (id, json, h) { post('cloudSave', [String(id), String(json), String(h || '')]); },
+            openShortcuts: function () { post('openShortcuts', []); },
             cloudList: function () { post('cloudList', []); },
             cloudLoad: function (id) { post('cloudLoad', [String(id)]); },
             notifPerm: function () { post('notifPerm', []); },
@@ -149,9 +150,11 @@ struct AppWebView: UIViewRepresentable {
                 Guncelleme.kur()
             case "cloudSave" where args.count >= 2:
                 DispatchQueue.global(qos: .utility).async { [weak self] in
-                    let r = Bulut.kaydet(kimlik: args[0], json: args[1])
+                    let r = Bulut.kaydet(kimlik: args[0], json: args[1], ozet: args.count > 2 ? args[2] : "")
                     DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.__onCloudSaved&&window.__onCloudSaved(\(r))", completionHandler: nil) }
                 }
+            case "openShortcuts":
+                if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
             case "cloudList":
                 bulutListe()
             case "cloudLoad" where args.count >= 1:

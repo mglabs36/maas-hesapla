@@ -1,5 +1,5 @@
-Uygulama sadeleşti: tekrarlar kalktı, bütün ayarlar tek yerde.
-Maaş çizelgeden kendiliğinden hesaplanıyor; Aktar ve Kaydet düğmeleri kalktı, aylar Geçmiş'e kendiliğinden giriyor.
-Hesapla ve Vardiya sayfaları aynı maaşı gösteriyor.
-Takvimde gündüz güneş, gece ay simgesiyle görünüyor.
-Kayıtlar iCloud'a kendiliğinden yedekleniyor.
+Zam girerken hangi aydan geçerli olduğu soruluyor; önceki aylar eski maaşla kalıyor.
+iCloud yedeği düzeldi: her gün ve her değişiklikte kendiliğinden alınıyor.
+Takvimde güneş ve ayın yanında 1 ve 2 de yazıyor, boş günler yine OFF.
+Halkada sabit maaş ve mesai ayrı renkte; tekrarlanan ve sıfır olan kutular kalktı.
+Siri için yeni bir sayfa: Ayarlar, Siri.

@@ -48,19 +48,31 @@ function WEBAPP(core, BOOT, ROLES) {
   // Ücret geçmişi: maaş ve saat ücretlerindeki her değişiklik geri alınabilsin
   const RK = ['net', 'fmRate', 'bayramRate'];
   const ratesNow = () => ({ net: st.net, fmRate: st.fmRate, bayramRate: st.bayramRate });
-  function logRates(from, reason) {
-    const to = ratesNow();
+  // Ücret dönemleri: her zam bir aydan itibaren geçerlidir, önceki aylar eski ücretle kalır.
+  // st.rateHist = [{ from: 'YYYY-AA', net, fmRate, bayramRate }]; st.net vb. her zaman BUGÜN geçerli olan ücrettir.
+  const pick3 = (o) => ({ net: o.net, fmRate: o.fmRate, bayramRate: o.bayramRate });
+  const ymK = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+  const nowK = () => { const d = new Date(); return ymK(d.getFullYear(), d.getMonth() + 1); };
+  const rateAt = (k) => { let r = null; for (const h of st.rateHist || []) if (h.from <= k) r = h; return r; };
+  function syncRates() { const r = rateAt(nowK()); if (!r || RK.every((k) => r[k] === st[k])) return false; for (const k of RK) st[k] = r[k]; return true; }
+  function logRates(from, to, reason, ym, hist) {
     if (RK.every((k) => from[k] === to[k])) return false;
-    st.rateLog = [{ at: new Date().toISOString(), reason, from, to }, ...(Array.isArray(st.rateLog) ? st.rateLog : [])].slice(0, 15);
+    st.rateLog = [{ at: new Date().toISOString(), reason, from, to, ym: ym || null, hist }, ...(Array.isArray(st.rateLog) ? st.rateLog : [])].slice(0, 15);
     return true;
   }
-  function setRates(to, reason) {
-    const from = ratesNow();
-    for (const k of RK) st[k] = to[k];
-    logRates(from, reason);
+  // ym: hangi aydan itibaren geçerli. Boşsa şu anki dönemin ücreti düzeltilir (o dönemin bütün ayları değişir).
+  function setRates(to, reason, ym) {
+    const from = ratesNow(), hist = JSON.parse(JSON.stringify(st.rateHist || [{ from: '0000-00', ...from }]));
+    const undo = { hist, history: JSON.stringify(db.history), log: st.rateLog || [] };
+    let k0 = ym;
+    if (ym) st.rateHist = hist.filter((h) => h.from < ym).concat({ from: ym, ...pick3(to) });
+    else { st.rateHist = JSON.parse(JSON.stringify(hist)); const r = rateAt(nowK()); Object.assign(r, pick3(to)); k0 = r.from; }
+    logRates(ym ? pick3(hist.filter((h) => h.from <= ym).pop() || from) : from, pick3(to), reason, ym, hist);
+    syncRates(); if (reRate) reRate(k0);
     saveSettings();
-    return from;
+    return { ...from, undo };
   }
+  let reRate = null; // Geçmiş'teki o aydan sonraki kayıtları yeni ücretle hesaplar
 
   const today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; };
   const timeTR = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -99,14 +111,16 @@ function WEBAPP(core, BOOT, ROLES) {
     let d = db.drafts[mKey(y, m)];
     if (!d) { const rec = db.history.find((x) => x.title === `${AYLAR[m - 1]} ${y}`), x = rec && parseRow(rec); if (x) d = JSON.parse(JSON.stringify(x.d)); }
     d = d || {}; // aynı nesne korunur: “Geri al” ay değişse de doğru ayı düzeltir
-    calc = normalize(Object.assign(d, { ...calcFor0(y, m), ...d, label: `${AYLAR[m - 1]} ${y}`, year: y, month: m }));
+    calc = normalize(Object.assign(d, { ...calcFor0(y, m), ...d, label: `${AYLAR[m - 1]} ${y}`, year: y, month: m, days: daysInMonth(y, m) }));
   }
 
   // Bitmiş ve Geçmiş'e girmiş ay, o günkü ücretlerle hesaplanır; sonradan gelen zam eski ayı değiştirmez
   const recOf = (y, m) => { const r = db.history.find((x) => x.title === `${AYLAR[m - 1]} ${y}`); return r ? parseRow(r) : null; };
+  // O ay için geçerli ücret dönemi
+  const stNow = (y, m) => { const r = rateAt(mKey(y, m)); return !r || RK.every((k) => r[k] === st[k]) ? st : { ...st, ...pick3(r) }; };
   function stFor(y, m) {
-    const n = today(); if (y * 12 + m >= n.y * 12 + n.m) return st;
-    const x = recOf(y, m); if (!x || !x.rates) return st;
+    const n = today(), x = y * 12 + m < n.y * 12 + n.m ? recOf(y, m) : null;
+    if (!x || !x.rates) return stNow(y, m);
     return { ...st, ...x.rates, rules: { ...st.rules, ...(x.rates.rules || {}) } };
   }
   const cst = () => stFor(calc.year, calc.month);
@@ -118,7 +132,7 @@ function WEBAPP(core, BOOT, ROLES) {
     if (!d0 || !d0.label || !(d0.shifts || d0.izin) || d0.year * 12 + d0.month > n.y * 12 + n.m) return false;
     const k = mKey(d0.year, d0.month), sk = db.histSkip || (db.histSkip = {});
     if (sk[k]) { if (sk[k] === sig(d0)) return false; delete sk[k]; }
-    const s = now ? st : stFor(d0.year, d0.month);
+    const s = now ? stNow(d0.year, d0.month) : stFor(d0.year, d0.month);
     const old = db.history.find((x) => x.title === d0.label), ox = old && parseRow(old);
     if (ox && ox.rates && sig(ox.d, ox.rates) === sig(d0, s)) return false;
     const d = normalize(JSON.parse(JSON.stringify(d0))); delete d.auto;
@@ -133,10 +147,12 @@ function WEBAPP(core, BOOT, ROLES) {
     return true;
   }
   function allHist() {
+    for (const d of [...Object.values(db.drafts), calc]) if (d && d.year && d.month) d.days = daysInMonth(d.year, d.month); // gün sayısı aydan bellidir
     const cur = mKey(calc.year, calc.month);
     for (const k of Object.keys(db.drafts)) if (k !== cur) putHist(db.drafts[k]);
     putHist(calc); db.autoHist = 1;
   }
+  reRate = (k0) => { for (const r of [...db.history]) { const x = parseRow(r); if (x && x.d.year && mKey(x.d.year, x.d.month) >= k0) putHist(X0(mKey(x.d.year, x.d.month)) || x.d, true); } };
 
   const listHistory = () => [...db.history].sort((a, b) => b.id - a.id);
   const getRec = (id) => db.history.find((r) => r.id === id);
@@ -241,6 +257,11 @@ function WEBAPP(core, BOOT, ROLES) {
     applyCustom();
     document.documentElement.dataset.layout = LAYOUTS.some((x) => x.v === st.layout) ? st.layout : 'kartlar';
     document.documentElement.style.colorScheme = DARK ? 'dark' : 'light';
+    // Mesai rengi temanın ana renginden uzak olanlardan seçilir: turkuaz ya da mor
+    const m = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--brand').trim());
+    let hue = 215; if (m) { const [r, g, b] = hexRgb(m[0]), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d > 12) hue = ((mx === r ? (g - b) / d : mx === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360; }
+    const mor = hue > 95 && hue < 205, S = document.documentElement.style;
+    S.setProperty('--fmc', mor ? (DARK ? '#c08cf5' : '#8d4fd1') : (DARK ? '#3fd6ae' : '#12a37f')); S.setProperty('--fmh', mor ? '#cfa6ff' : '#5fe6c0');
     syncBars();
   }
   // Kullanıcının seçtiği renkten tema değişkenleri üretilir (açık ve koyu tema için ayrı)
@@ -281,6 +302,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= SİMGELER =================
   const P = {
     back: 'M15.4 4.6 8 12l7.4 7.4 1.4-1.4L10.8 12l6-6z',
+    swap: 'M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
     sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z',
     moon: 'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8C12.92 3.04 12.46 3 12 3z',
     cloud: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.99 5.99 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
@@ -571,18 +593,18 @@ function WEBAPP(core, BOOT, ROLES) {
     const f = FIELDS[k];
     return `<div class="gtile">${tile(f.icon, f.color)}<span class="gt-l">${esc(f.l)}</span><label class="gt-v"><input id="f_${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" onfocus="A.focusIn(this)" oninput="A.live(this)" onchange="A.setF('${k}',this.value)" ${KEYS_DOWN}><em>${f.unit}</em></label><div class="gt-st"><button class="st-b tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button><button class="st-b tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button></div></div>`;
   };
-  const daysTile = (rule) => `<div class="gtile">${tile('date', 'teal')}<span class="gt-l">Ayın gün sayısı</span><div class="gt-days">${[28, 29, 30, 31].map((v) => `<button class="tap${calc.days === v ? ' on' : ''}" onclick="A.setDays(${v})">${v}</button>`).join('')}</div><span class="gt-n">${num(rule.limit)} sa sınır · ek +${num(rule.bonus)}</span></div>`;
   const stepRow = (k) => {
     const f = FIELDS[k];
     return `<div class="row step">${tile(f.icon, f.color)}<div class="row-t"><b>${esc(f.l)}</b><span>${esc(f.sub)}</span></div><div class="stepper"><button class="st-b tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button><label class="st-v"><input id="f_${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" onfocus="A.focusIn(this)" oninput="A.live(this)" onchange="A.setF('${k}',this.value)" ${KEYS_DOWN}><em>${f.unit}</em></label><button class="st-b tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button></div></div>`;
   };
-  function heroStats(T) {
-    const r = T.r;
-    const cells = [['Fazla mesai', `${num(r.totalFmHours)} sa`]];
-    cells.push(T.k ? ['İcra kesintisi', `−${tl(T.cut)}`] : ['Bayram', `${num(calc.bayram || 0)} sa`]);
+  // Sıfır olan kutu gösterilmez; Kadran'da fazla mesai zaten saat çubuğunda yazar (noFm)
+  function heroStats(T, noFm) {
+    const cells = noFm ? [] : [['Fazla mesai', `${num(T.r.totalFmHours)} sa`]];
+    if (T.k) cells.push(['İcra kesintisi', `−${tl(T.cut)}`]);
+    if (calc.bayram) cells.push(['Bayram', `${num(calc.bayram)} sa`]);
+    if (calc.ekfm) cells.push(['Ek mesai', `${num(calc.ekfm)} sa`]);
     if (calc.actual) { const df = r2(calc.actual - T.final); cells.push(['Yatan farkı', `${df > 0 ? '+' : ''}${tl(df)}`]); }
-    else cells.push(T.k ? ['Bayram', `${num(calc.bayram || 0)} sa`] : ['Ek mesai', `${num(calc.ekfm || 0)} sa`]);
-    return cells.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('');
+    return cells.slice(0, 4).map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('');
   }
   function refreshHero() {
     const T = totals(calc, cst());
@@ -601,17 +623,15 @@ function WEBAPP(core, BOOT, ROLES) {
   const prevMonth = () => { const n = today(); return n.m === 1 ? { y: n.y - 1, m: 12 } : { y: n.y, m: n.m - 1 }; };
   // Geçmiş ayın kaydı eski ücretlerle duruyorsa bunu söyle; istenirse güncel ücretlerle yeniden hesaplanır
   function ratesNote() {
-    const s = cst(); if (s === st || sig(calc, s) === sig(calc, st)) return '';
+    const s = cst(), g = stNow(calc.year, calc.month); if (s === g || sig(calc, s) === sig(calc, g)) return '';
     return `<div class="per-warn">${ic('history')}<span>Bu ay, o günkü ücretlerle hesaplanıyor.</span><button class="tap" onclick="A.useNow()">Güncelle</button></div>`;
   }
   let pvw = false; // görünüm önizlemesi çiziliyor
   function periodCard() {
     const n = today();
-    const dim = daysInMonth(calc.year, calc.month);
     return `<section class="period"><div class="per-top"><button class="per-t tap" onclick="A.pickMonth()"><span>Hesaplanan ay</span><b>${esc(calc.label)}${ic('expand')}</b></button><div class="per-nav">${iconBtn('chevL', 'A.shiftMonth(-1)', 'Önceki ay', 'soft2')}${iconBtn('chevR', 'A.shiftMonth(1)', 'Sonraki ay', 'soft2')}</div></div>`
       + `<div class="mstrip" id="mstrip">${AYLAR.map((a, i) => `<button class="tap${calc.month === i + 1 ? ' on' : ''}${n.y === calc.year && n.m === i + 1 ? ' now' : ''}" onclick="A.setMonth(${calc.year},${i + 1})">${a.slice(0, 3)}</button>`).join('')}</div>`
-      + (calc.days !== dim ? `<div class="per-warn">${ic('info')}<span>${esc(calc.label)} ${dim} gün çeker ama ${calc.days} gün seçili.</span><button class="tap" onclick="A.setDays(${dim})">Düzelt</button></div>`
-        : ratesNote())
+      + ratesNote()
       + (VD ? `<div class="vban">${pvw ? '' : VD.calcBanner()}</div>` : '')
       + `</section>`;
   }
@@ -624,7 +644,6 @@ function WEBAPP(core, BOOT, ROLES) {
       + `<section class="hero"><div class="hero-top"><span class="pill static">${ic('event')}<span>${esc(calc.label)}</span></span><span class="badge">${calc.days} gün</span></div><div class="hero-cap">${T.k ? 'Eline geçecek · icra sonrası' : 'Tahmini net maaş'}</div><div class="hero-amt">${amtHtml(tl(T.final), 'h_tot')}</div><div id="h_mix">${mixBar(T.r, T.cut, kesOf(calc, cst()))}</div><div class="hero-stats" id="h_stats">${heroStats(T)}</div></section>`
       + secH('Bu ay', `<em>${num(rule.limit)} saatten sonrası mesai</em>`)
       + `<div class="cnt3">${cntTile('shifts')}${cntTile('izin')}${cntTile('bayram')}</div>`
-      + daysBar()
       + extrasHtml(T)
       + secH('Rapor')
       + reportBtns();
@@ -654,7 +673,6 @@ function WEBAPP(core, BOOT, ROLES) {
   const SHORT = { shifts: 'Vardiya', izin: 'Yıllık izin', bayram: 'Bayram' };
   // Kompakt sayaç kartı (Kartlar görünümü)
   const cntTile = (k) => { const f = FIELDS[k]; return `<div class="cnt c-${f.color}"><div class="cnt-h">${ic(f.icon)}<span>${SHORT[k]}</span></div><label class="cnt-v">${numIn(k)}<em>${f.unit}</em></label><div class="cnt-b">${minusB(k)}${plusB(k)}</div></div>`; };
-  const daysBar = () => `<div class="dbar"><span>${ic('date')}Ay kaç gün çekiyor?</span><div class="dbar-s">${[28, 29, 30, 31].map((v) => `<button class="tap${calc.days === v ? ' on' : ''}" onclick="A.setDays(${v})">${v}</button>`).join('')}</div></div>`;
   const reportBtns = () => `<div class="qa">${[['list', 'Döküm', "A.push('detail',{draft:1})", 'blue'], ['pdf', 'PDF', 'A.pdfDraft()', 'red'], ['share', 'Paylaş', 'A.shareDraft()', 'green']].map(([i, t, a, c]) => `<button class="qa-b tap" onclick="${a}">${tile(i, c)}<span>${t}</span></button>`).join('')}</div>`;
   const firstName = () => (st.profile.name || '').trim().split(/\s+/)[0];
   const capOf = (T) => (T.k ? 'Eline geçecek · icra sonrası' : 'Tahmini net maaş');
@@ -674,9 +692,7 @@ function WEBAPP(core, BOOT, ROLES) {
     return calcTop(firstName())
       + periodCard()
       + `<section class="lhero"><span class="lh-cap">${capOf(T)}</span><div class="lh-amt">${amtHtml(tl(T.final), 'h_tot')}</div><div id="h_mix">${mixBar(T.r, T.cut, kesOf(calc, cst()))}</div><div class="hero-stats" id="h_stats">${heroStats(T)}</div></section>`
-      + secH('Ayın gün sayısı')
-      + card(`<div class="days"><div class="seg4">${[28, 29, 30, 31].map((v) => `<button class="tap${calc.days === v ? ' on' : ''}" onclick="A.setDays(${v})">${v}</button>`).join('')}</div><p>${num(rule.limit)} saatten sonrası fazla mesai sayılır</p></div>`)
-      + secH('Çalışma bilgileri')
+      + secH('Çalışma bilgileri', `<em>${num(rule.limit)} saatten sonrası mesai</em>`)
       + card(stepRow('shifts'), stepRow('izin'), stepRow('bayram'))
       + extrasHtml(T)
       + secH('Rapor') + reportBtns();
@@ -695,7 +711,7 @@ function WEBAPP(core, BOOT, ROLES) {
     return `<div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="rg-bg" cx="100" cy="100" r="${R}"/>${segs}</svg><div class="ring-c"><span>${T.k ? 'Ele geçen' : 'Net maaş'}</span><b>${tl0(T.final)}<small>,${tl(T.final).split(',')[1] || '00'} ₺</small></b><em>${esc(calc.label)}</em></div></div>`
       + `<div class="rg-leg">${mixLegend(T.r, T.cut, kesOf(calc, cst()))}</div>`
       + `<div class="fmbar"><div class="fmbar-t"><span>Sayılan saat</span><b>${num(r.counted)} / ${num(rule.limit)} sa</b></div><div class="fmbar-p"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fmbar-t"><span>Fazla mesai (ekler dahil)</span><b class="acc">${num(r.totalFmHours)} sa</b></div></div>`
-      + `<div class="hero-stats kst">${heroStats(T)}</div>`;
+      + `<div class="hero-stats kst">${heroStats(T, true)}</div>`;
   }
   const dial = (k) => { const f = FIELDS[k]; return `<div class="dial c-${f.color}"><label class="dl-v">${numIn(k)}<em>${f.unit}</em></label><span class="dl-l">${SHORT[k]}</span><div class="dl-bs">${minusB(k, 'dl-b')}${plusB(k, 'dl-b')}</div></div>`; };
   function calcKadran() {
@@ -704,7 +720,6 @@ function WEBAPP(core, BOOT, ROLES) {
       + periodCard()
       + `<section class="khero" id="h_live">${ringHtml(T)}</section>`
       + `<div class="dials">${dial('shifts')}${dial('izin')}${dial('bayram')}</div>`
-      + daysBar()
       + extrasHtml(T)
       + secH('Rapor') + reportBtns();
   }
@@ -724,16 +739,14 @@ function WEBAPP(core, BOOT, ROLES) {
   function calcBento() {
     const T = totals(calc, cst());
     const rule = ruleFor(cst(), calc.days);
-    const dim = daysInMonth(calc.year, calc.month);
     return calcTop(firstName())
       + `<div class="bento">`
       + `<section class="bx bx-hero"><div class="bx-m"><button class="tap" onclick="A.shiftMonth(-1)" aria-label="Önceki ay">${ic('chevL')}</button><button class="bx-ml tap" onclick="A.pickMonth()">${esc(calc.label)}${ic('expand')}</button><button class="tap" onclick="A.shiftMonth(1)" aria-label="Sonraki ay">${ic('chevR')}</button></div>`
       + `<span class="bx-cap">${capOf(T)}</span><div class="bx-amt">${amtHtml(tl(T.final), 'h_tot')}</div><div id="h_mix">${mixBar(T.r, T.cut, kesOf(calc, cst()))}</div></section>`
-      + (calc.days !== dim ? `<div class="bx bx-wide per-warn">${ic('info')}<span>${esc(calc.label)} ${dim} gün çeker ama ${calc.days} gün seçili.</span><button class="tap" onclick="A.setDays(${dim})">Düzelt</button></div>` : '')
+      + (ratesNote() ? `<div class="bx bx-wide">${ratesNote()}</div>` : '')
       + (VD ? `<div class="bx bx-wide bx-ban vban">${pvw ? '' : VD.calcBanner()}</div>` : '')
       + bxStep('shifts') + `<div class="bx bx-stat" id="h_live">${bentoLive(T)}</div>`
       + bxStep('izin') + bxStep('bayram')
-      + `<div class="bx bx-wide bx-days"><span class="bx-l">${ic('date')}Ay kaç gün? · ${num(rule.limit)} saatten sonrası mesai</span><div class="bx-ds">${[28, 29, 30, 31].map((v) => `<button class="tap${calc.days === v ? ' on' : ''}" onclick="A.setDays(${v})">${v}</button>`).join('')}</div></div>`
       + `<button class="bx bx-act tap" onclick="A.push('detail',{draft:1})">${ic('list')}<b>Döküm</b><span>Adım adım hesap</span></button>`
       + `<div class="bx bx-two"><button class="tap" onclick="A.pdfDraft()">${ic('pdf')}<b>PDF</b></button><button class="tap" onclick="A.shareDraft()">${ic('share')}<b>Paylaş</b></button></div>`
       + `</div>`
@@ -749,7 +762,7 @@ function WEBAPP(core, BOOT, ROLES) {
     return calcTop(firstName())
       + periodCard()
       + `<section class="gl-hero"><span class="gl-cap">${capOf(T)}</span><div class="gl-amt">${amtHtml(tl(T.final), 'h_tot')}</div><div id="h_mix">${mixBar(T.r, T.cut, kesOf(calc, cst()))}</div><div class="hero-stats" id="h_stats">${heroStats(T)}</div></section>`
-      + `<section class="gl-card">${glassRow('shifts')}${glassRow('izin')}${glassRow('bayram')}<div class="gl-row"><span class="gl-ic c-teal">${ic('date')}</span><div class="gl-t"><b>Ayın gün sayısı</b><span>${num(rule.limit)} saatten sonrası mesai</span></div><div class="gl-ds">${[28, 29, 30, 31].map((v) => `<button class="tap${calc.days === v ? ' on' : ''}" onclick="A.setDays(${v})">${v}</button>`).join('')}</div></div></section>`
+      + `<section class="gl-card">${glassRow('shifts')}${glassRow('izin')}${glassRow('bayram')}</section>`
       + extrasHtml(T)
       + secH('Rapor') + reportBtns();
   }
@@ -805,7 +818,7 @@ function WEBAPP(core, BOOT, ROLES) {
     const shAct = arg.draft ? 'A.shareDraft()' : `A.shareRec(${rec.id})`;
     const status = rec ? 'Son değişiklik: ' + dateTR(rec.created_at) : d.label;
     let h = topBar(d.label, { back: 1, over: 'Ayrıntılı döküm', actions: iconBtn('share', shAct, 'Paylaş', 'soft') + (rec ? iconBtn('more', `A.recMenu(this,${rec.id})`, 'Diğer', 'soft') : '') })
-      + `<section class="hero sm"><div class="hero-top"><span class="pill static">${ic(rec ? 'check' : 'calc')}<span>${esc(status)}</span></span></div><div class="hero-cap">Tahmini net maaş</div><div class="hero-amt">${amtHtml(rep.total)}</div>${mixBar(rep.r, rep.icra ? rep.icra.cut : 0, kesOf(d, rates))}<div class="hero-stats"><div><span>Fazla mesai</span><b>${num(rep.r.totalFmHours)} sa</b></div><div><span>Bayram</span><b>${num(d.bayram || 0)} sa</b></div><div><span>Çalışılan</span><b>${num(d.shifts)} gün</b></div></div></section>`;
+      + `<section class="hero sm"><div class="hero-top"><span class="pill static">${ic(rec ? 'check' : 'calc')}<span>${esc(status)}</span></span></div><div class="hero-cap">Tahmini net maaş</div><div class="hero-amt">${amtHtml(rep.total)}</div>${mixBar(rep.r, rep.icra ? rep.icra.cut : 0, kesOf(d, rates))}<div class="hero-stats"><div><span>Fazla mesai</span><b>${num(rep.r.totalFmHours)} sa</b></div>${d.bayram ? `<div><span>Bayram</span><b>${num(d.bayram)} sa</b></div>` : ''}<div><span>Çalışılan</span><b>${num(d.shifts)} gün</b></div></div></section>`;
     const SEC_IC = { 'Ay bilgisi': ['date', 'teal'], 'Saatler': ['schedule', 'purple'], 'Ödemeler': ['wallet', 'blue'], 'Kesintiler': ['gavel', 'red'] };
     h += '<div class="folds">';
     rep.sections.forEach((s, i) => {
@@ -896,20 +909,23 @@ function WEBAPP(core, BOOT, ROLES) {
   const cloudOn = () => !!(CAPS.cloud && N && typeof N.cloudSave === 'function');
   let cloudErr = '', cloudTm = 0, cloudSent = 0;
   const whenT = (iso) => { const d = new Date(iso); return `${d.toDateString() === new Date().toDateString() ? 'bugün' : dateTR(iso)} ${timeTR(iso)}`; };
-  const cloudT = () => cloudErr || (db.cloudAt ? `Son: ${whenT(db.cloudAt)}` : 'Hazırlanıyor');
+  const cloudT = () => cloudErr || (db.cloudAt ? `Güncel · son yedek ${whenT(db.cloudAt)}` : 'Hazırlanıyor');
+  // içerik özeti: tarih alanları dışında aynıysa yedek yenilenmez
+  const ozet = (t) => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
   const hasData = () => !!(db.history.length || (db.vardiya && Object.keys(db.vardiya.months || {}).length));
   function cloudPush() {
     if (!cloudOn() || !hasData()) return;
     clearTimeout(cloudTm); cloudTm = 0;
     if (cloudSent === db.updatedAt && db.cloudAt) return;
+    db.cloudDay = new Date().toDateString();
     if (!db.cloudId) db.cloudId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     cloudSent = db.updatedAt;
-    nat('cloudSave', db.cloudId, A.backupJson());
+    const j = A.backupJson(); nat('cloudSave', db.cloudId, j, ozet(j.replace(/"(createdAt|date|appVersion)": "[^"]*",?/g, '')));
   }
   window.__onCloudSaved = (r) => {
     const o = typeof r === 'string' ? JSON.parse(r) : r, first = !db.cloudAt;
-    cloudErr = o.ok ? '' : o.err === 'hesap' ? 'Telefonda iCloud açık değil' : o.err === 'boyut' ? 'Yedek iCloud sınırını aştı, dosyaya yedekle' : 'Yedeklenemedi';
-    if (o.ok) { db.cloudAt = new Date().toISOString(); post({ t: 'save', db }); }
+    cloudErr = o.ok ? '' : o.err === 'boyut' ? 'Yedek iCloud sınırını aştı, dosyaya yedekle' : 'Yedeklenemedi';
+    if (o.ok) { if (!o.same || !db.cloudAt) db.cloudAt = o.at || new Date().toISOString(); post({ t: 'save', db }); }
     if (first && VD) VD.sync();
     if (ui.tab === 'set' && !ui.stacks.set.length && !document.querySelector('.sheet')) rerenderKeep();
   };
@@ -935,6 +951,7 @@ function WEBAPP(core, BOOT, ROLES) {
     return topBar('Ayarlar', { })
       + `<section class="profile"><button class="pf-main tap" onclick="A.editName()"><span class="avatar">${esc(initials(pr.name))}</span><div class="row-t"><b>${esc(pr.name || 'Adını ekle')}</b></div>${ic('edit')}</button><button class="pf-role tap" onclick="A.pickRole()">${ic('shield')}<span>${esc(pr.role || 'Görevini seç')}</span>${ic('expand')}</button></section>`
       + `<div class="grid3">${[['wallet', 'blue', 'Net maaş', tl0(st.net) + ' ₺', "A.editS('net')"], ['schedule', 'purple', 'Fazla mesai', tl(st.fmRate) + ' ₺/sa', "A.editS('fmRate')"], ['star', 'gold', 'Bayram', tl(st.bayramRate) + ' ₺/sa', "A.editS('bayramRate')"]].map(([i, c, l, v, a]) => `<button class="mini tap" onclick="${a}">${tile(i, c)}<span>${l}</span><b>${esc(v)}</b></button>`).join('')}</div>`
+      + ((st.rateHist || []).filter((h) => h.from > nowK()).map((h) => `<p class="foot">${ymT(h.from)} ve sonrası net ${tl(h.net)} ₺</p>`).join(''))
       + (VD ? secH('Vardiya') + card(row({ icon: 'schedule', color: 'blue', title: 'Bildirim ve alarm', sub: VD.notifSub(), act: "A.push('v_notif')" }), ...VD.setRows()) : '')
       + secH('Maaş') + card(
         row({ icon: 'trend', color: 'green', title: 'Zam uygula', act: 'A.raise()' }),
@@ -952,6 +969,7 @@ function WEBAPP(core, BOOT, ROLES) {
         row({ icon: 'palette', color: 'purple', title: 'Görünüm ve tema', sub: `${(LAYOUTS.find((x) => x.v === document.documentElement.dataset.layout) || LAYOUTS[0]).t} · ${(PALETTES.find((x) => x.v === document.documentElement.dataset.palette) || PALETTES[0]).t} · ${themeName}`, act: "A.push('look')" }),
         row({ icon: 'book', color: 'gold', title: 'Nasıl kullanılır?', act: "A.push('guide')" }),
         row({ icon: 'help', color: 'blue', title: 'Nasıl hesaplanır?', act: "A.push('info')" }),
+        CAPS.siri ? row({ icon: 'help', color: 'purple', title: 'Siri', act: "A.push('siri')" }) : '',
         updRow(),
         row({ icon: 'info', color: 'gray', title: 'Hakkında', act: "A.push('about')" }))
       + `<p class="foot center">MG Security PRO${ver ? ' · Sürüm ' + esc(ver) : ''}<br>by MGLabs · Mahsun GÜNEŞ</p>`;
@@ -1011,9 +1029,9 @@ function WEBAPP(core, BOOT, ROLES) {
         const pct = e.from[k] ? r2(((e.to[k] - e.from[k]) / e.from[k]) * 100) : 0;
         return `<div class="chg"><span>${RNAME[k]}</span><b>${tl(e.from[k])} → ${tl(e.to[k])}</b><em class="${up ? 'up' : 'down'}">${up ? '+' : ''}${num(pct)}%</em></div>`;
       }).join('');
-      h += `<div class="card log${i === 0 ? ' latest' : ''}">${row({ icon: isRaise ? 'trend' : /dön/i.test(e.reason) ? 'reset' : 'edit', color: isRaise ? 'green' : 'blue', title: e.reason, sub: `${dateTR(e.at)} · ${timeTR(e.at)}${i === 0 ? ' · en son' : ''}`, trail: '' })}<div class="chgs">${lines}</div><div class="log-a">${btn(i === 0 ? 'Bu değişikliği geri al' : 'Bu değişiklikten önceki hale dön', `A.revertRates(${i})`, i === 0 ? 'soft' : 'ghost', 'reset')}</div></div>`;
+      h += `<div class="card log${i === 0 ? ' latest' : ''}">${row({ icon: isRaise ? 'trend' : /dön/i.test(e.reason) ? 'reset' : 'edit', color: isRaise ? 'green' : 'blue', title: e.reason, sub: `${dateTR(e.at)}${e.ym ? ` · ${ymT(e.ym)} ve sonrası` : ''}`, trail: '' })}<div class="chgs">${lines}</div><div class="log-a">${btn(i === 0 ? 'Bu değişikliği geri al' : 'Bu değişiklikten önceki hale dön', `A.revertRates(${i})`, i === 0 ? 'soft' : 'ghost', 'reset')}</div></div>`;
     });
-    return h + `<p class="foot">Ücretleri eski haline döndürmek kayıtlı aylarını değiştirmez; her ay kaydedildiği andaki ücretlerle saklanır. Son 15 değişiklik tutulur.</p>`;
+    return h + `<p class="foot">Her ay, o ayda geçerli olan ücretle hesaplanır. Son 15 değişiklik tutulur.</p>`;
   }
 
   // ================= UYGULAMA İÇİ GÜNCELLEME (iPhone, Ad Hoc) =================
@@ -1069,7 +1087,7 @@ function WEBAPP(core, BOOT, ROLES) {
       tip: 'Zam aldığında “Zam uygula”ya yüzdeyi (örn. %27) ya da yeni net maaşını (örn. 47.410) yaz; saat ücretleri de aynı oranda artar. Denemek için girdiysen hemen çıkan “Geri al”a dokun ya da Ayarlar → “Ücret geçmişi”nden istediğin değişiklikten önceki hale dön.' },
     { icon: 'calc', c: 'purple', t: 'Bir ayı hesaplama', s: 'Hesapla ekranı', steps: [
       '<b>Önce ayı seç:</b> Hesapla ekranının en üstündeki <b>Hesaplanan ay</b> kartında hesaplayacağın aya dokun. Oklarla bir önceki ya da sonraki aya geçebilir, ay adına dokunarak başka bir yılı seçebilirsin. İçinde bulunduğun ay altın sarısı noktayla işaretlidir.',
-      'Ayın gün sayısı (28–31) seçtiğin aya göre kendiliğinden ayarlanır. Ay ile gün sayısı uyuşmazsa uyarı çıkar; “Düzelt”e dokunman yeterli.',
+      'Ayın gün sayısı (28–31) seçtiğin aya göre kendiliğinden ayarlanır.',
       '<b>Çalıştığın gün</b>’e o ay kaç gün (vardiya) çalıştığını gir. 24 saat çalıştığın günler 2 gün sayılır; bu yüzden toplam, ayın gün sayısını geçebilir. − ve + düğmelerini kullanabilir ya da sayıya dokunup klavyeyle yazabilirsin.',
       'Ücretsiz izin ya da rapor gibi çalışmadığın günleri hiçbir yere yazmana gerek yok; bu günleri çalıştığın gün sayısına katmaman yeterli.',
       'Yıllık izin kullandıysan <b>Yıllık izin</b> gün sayısını gir. Her izin günü, ayarlardaki saat kadar (varsayılan 7,5 saat) çalışılmış sayılır.',
@@ -1102,7 +1120,7 @@ function WEBAPP(core, BOOT, ROLES) {
       tip: 'Hesabına yatan tutarı girersen karşılaştırma icra sonrası tutarla yapılır.' },
     { icon: 'history', c: 'purple', t: 'Geçmiş ve yıllık rapor', s: 'Ayları görme, düzenleme, silme', steps: [
       'Hesapladığın her ay <b>Geçmiş</b> sekmesine kendiliğinden girer. Bir aya dokununca dökümü açılır.',
-      'Biten ay, o günkü maaş ve saat ücretlerinle durur. Sonradan zam girsen de tutarı değişmez.',
+      'Biten ay, o günkü maaş ve saat ücretlerinle durur. Zam girerken hangi aydan geçerli olduğu sorulur; önceki aylar değişmez.',
       'Bir kaydı düzeltmek için dökümde sağ üstteki <b>⋮</b> düğmesinden “Hesapla ekranında düzenle”yi seç; değişiklik Geçmiş’e hemen yansır.',
       'Silmek için kaydı <b>sağa ya da sola kaydır</b>. Yanlışlıkla sildiysen alttaki “Geri al”a dokun.',
       '<b>Yıllık rapor</b> sekmesinde yılın toplamını, aylık ortalamayı, aylık grafiği ve yatan maaşlarla toplam farkı görürsün. Birden çok yıl varsa üstteki yıl düğmelerinden seç.'] },
@@ -1120,8 +1138,8 @@ function WEBAPP(core, BOOT, ROLES) {
     ...((() => { try { return JSON.parse(nat('caps') || '{}').siri; } catch (e) { return false; } })() ? [{ icon: 'help', c: 'purple', t: 'Siri’ye sorma', s: 'Vardiya, izin, ekip ve maaş', steps: [
       'Uygulamayı güncelledikten sonra bir kez aç; Siri bilgileri buradan alır.',
       '“Hey Siri, yarın vardiyam var mı”, “cuma izinli miyim”, “vardiyam ne zaman” ya da “bu ay maaşım ne kadar” diye sor.',
-      'Başka her şey için “Hey Siri, vardiyam soru sor” de; Siri “Ne öğrenmek istiyorsun?” deyince sorunu söyle: “Bu ay kaç gece var”, “Yarın kimlerle çalışıyorum”, “Bayramda çalışıyor muyum”.',
-      'Siri anlamazsa cümleye uygulama adını ekle: “MG Security PRO yarın var mı”.',
+      'Başka her şey için “Hey Siri, vardiyam soru sor” de ve sorunu söyle: “Bu ay kaç gece var”, “Yarın kimlerle çalışıyorum”, “Bayramda çalışıyor muyum”.',
+      'Siri anlamazsa Ayarlar → <b>Siri</b> sayfasındaki dört adımı bir kez yap.',
     ] }] : []),
     { icon: 'upload', c: 'teal', t: 'Yedekleme ve yeni telefon', s: 'iCloud ve yedek dosyası', steps: [
       ...(cloudOn() ? ['Kayıtların iCloud’a kendiliğinden yedeklenir. Yeni telefonda aynı Apple hesabıyla uygulamayı açınca geri yüklemek isteyip istemediğin sorulur.', 'İstersen ayrıca dosyaya da yedek alabilirsin.'] : ['Kayıtların yalnızca bu telefonda durur. Uygulamayı kaldırırsan ya da telefonu sıfırlarsan silinir.']),
@@ -1130,6 +1148,19 @@ function WEBAPP(core, BOOT, ROLES) {
       'Eski sürümde metin olarak aldığın yedekleri “Yedek metnini yapıştır” ile yükleyebilirsin.'],
       tip: 'Ayda bir yedek almayı alışkanlık edin. Telefonun geri tuşu önce açık pencereyi, sonra alt sayfayı kapatır; Hesapla ekranındayken uygulamadan çıkar.' },
   ];
+  // Siri: kendiliğinden gelen cümleler ve kesin çalışan yol (kişinin kendi adını verdiği kestirme)
+  const siriView = () => {
+    const step = (n, t) => `<div class="row"><span class="num purple">${n}</span><div class="row-t"><span class="s-st">${t}</span></div></div>`;
+    return topBar('Siri', { back: 1 })
+      + secH('Doğrudan sor') + card(...['Hey Siri, yarın vardiyam var mı', 'Hey Siri, cuma izinli miyim', 'Hey Siri, vardiyam ne zaman', 'Hey Siri, bu ay maaşım ne kadar'].map((t) => `<div class="row"><div class="row-t"><b>“${t}”</b></div></div>`))
+      + secH('Siri anlamıyorsa: bir kez kur') + card(
+        step(1, 'Aşağıdaki düğmeyle <b>Kestirmeler</b>’i aç, sağ üstte <b>+</b>’ya bas.'),
+        step(2, 'Aramaya <b>MG Security</b> yaz, <b>Soru sor</b>’u seç.'),
+        step(3, 'Üstteki ada dokun, <b>Yeniden Adlandır</b> de ve <b>Nöbetim</b> yaz. Bitti’ye bas.'),
+        step(4, '“Hey Siri, <b>Nöbetim</b>” de. Siri “Ne öğrenmek istiyorsun?” deyince sorunu söyle.'))
+      + `<div class="btn-row">${btn('Kestirmeler’i aç', "A.openSc()", 'primary', 'bolt')}</div>`
+      + `<p class="foot">Siri’nin dili Türkçe olmalı: iPhone Ayarlar › Siri › Dil.</p>`;
+  };
   function guideView() {
     return topBar('Nasıl kullanılır?', { back: 1, over: 'Rehber' })
       + `<section class="hero gold"><div class="hero-top"><span class="pill static">${ic('book')}<span>Kullanım rehberi</span></span></div><div class="guide-h">Uygulamayı ${GUIDE.length} adımda öğren</div><div class="guide-s">Bir başlığa dokunarak açabilirsin. İlk kez kullanıyorsan 1. başlıktan başla.</div></section>`
@@ -1254,6 +1285,7 @@ function WEBAPP(core, BOOT, ROLES) {
     else if (top.v === 'guide') html = guideView();
     else if (top.v === 'rates') html = ratesView();
     else if (top.v === 'look') html = lookView();
+    else if (top.v === 'siri') html = siriView();
     else html = infoView();
     $('main').innerHTML = `<div class="page ${anim && anim !== 'keep' ? anim : ''}">${html}</div>`;
     if (anim !== 'keep') window.scrollTo(0, 0);
@@ -1371,6 +1403,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= İŞLEMLER =================
   const clamp = (k, v) => Math.min(FIELDS[k].max(), Math.max(0, v));
   const X0 = (k) => (mKey(calc.year, calc.month) === k ? calc : db.drafts[k]); // o ayın hesabı
+  const ymT = (k) => { const [y, m] = k.split('-').map(Number); return `${AYLAR[m - 1]} ${y}`; };
   const A = window.A = {
     tab(t) {
       if (ui.tab === t) { if (!ui.stacks[t].length) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } ui.stacks[t] = []; }
@@ -1394,12 +1427,6 @@ function WEBAPP(core, BOOT, ROLES) {
       let y = calc.year, m = calc.month + d;
       if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
       A.setMonth(y, m);
-    },
-    setDays(v) {
-      calc.days = v;
-      if (calc.shifts > v * 2) calc.shifts = v * 2;
-      if (calc.izin > v) calc.izin = v;
-      haptic(); saveDraft(); rerenderKeep();
     },
     setF(k, raw) {
       const f = FIELDS[k];
@@ -1480,12 +1507,13 @@ function WEBAPP(core, BOOT, ROLES) {
       db.history = db.history.filter((x) => x.title !== calc.label);
       calc = calcFor0(y, m); saveDraft(); if (VD) VD.autoSync(); render('fade');
     },
+    openSc() { nat('openShortcuts'); },
     async calcMenu(el) {
       const i = await menu(el, [{ t: 'Görünüm ve tema', icon: 'palette' }, { t: 'Nasıl kullanılır?', icon: 'book' }, { t: `${AYLAR[calc.month - 1]} hesabını sıfırla`, icon: 'reset', danger: true }]);
       if (i === 0) A.push('look'); else if (i === 1) A.push('guide'); else if (i === 2) A.resetCalc();
     },
     async useNow() {
-      if (!(await confirmS('Güncel ücretlerle hesaplansın mı?', `${calc.label} şimdiki maaş ve saat ücretlerinle yeniden hesaplanır.`, 'Güncelle', false, 'history'))) return;
+      if (!(await confirmS('Güncel ücretlerle hesaplansın mı?', `${calc.label} şu an kayıtlı ücretlerinle yeniden hesaplanır.`, 'Güncelle', false, 'history'))) return;
       putHist(calc, true); persist(); rerenderKeep();
     },
     pdfDraft() { const rep = report(calc, cst()); sharePdf(PDF.monthlyPdf(rep, meta()), `Maas_Raporu_${fileSafe(calc.label)}`); },
@@ -1602,22 +1630,42 @@ function WEBAPP(core, BOOT, ROLES) {
       if (v == null) return;
       if (RK.includes(k)) {
         if (v === st[k]) return;
-        const before = setRates({ ...ratesNow(), [k]: v }, `${RNAME[k]} değiştirildi`);
+        const ym = await A.askFrom(true); if (ym === undefined) return;
+        const before = setRates({ ...ratesNow(), [k]: v }, `${RNAME[k]} değiştirildi`, ym);
         rerenderKeep();
-        snack(`${RNAME[k]}: ${tl(v)} TL`, 'Geri al', () => A.undoRates(before), 'check');
+        snack(`${RNAME[k]}: ${tl(v)} TL${ym && ym > nowK() ? ` · ${ymT(ym)} ve sonrası` : ''}`, 'Geri al', () => A.undoRates(before), 'check');
         return;
       }
       st[k] = v; saveSettings(); rerenderKeep(); snack('Kaydedildi');
     },
+    // Yeni ücret hangi aydan geçerli? Henüz hiç hesap yoksa sorulmaz (ilk kurulum).
+    async askFrom(fix) {
+      if (!db.history.length && !Object.keys(db.drafts).length) return null;
+      const n = today(), h = (st.rateHist || []).map((x) => x.from), ocak = n.m === 12 ? ymK(n.y + 1, 1) : ymK(n.y, 1), bu = ymK(n.y, n.m);
+      const def = h.includes(ocak) || (n.m > 2 && n.m < 12) ? bu : ocak;
+      const L = [...new Set([def, ocak, bu])];
+      const v = await pickS({ title: 'Hangi aydan itibaren geçerli?', value: def, options: [...L.map((k) => ({ v: k, t: `${ymT(k)} ve sonrası` })), { v: 'sec', t: 'Başka bir ay seç' }, ...(fix ? [{ v: 'fix', t: 'Yanlış yazmıştım, önceki ayları da düzelt' }] : [])] });
+      if (v === undefined) return undefined;
+      if (v === 'fix') return null;
+      if (v !== 'sec') return v;
+      const s = await monthS(n.y, n.m); return s ? ymK(s.y, s.m) : undefined;
+    },
     undoRates(before) {
-      setRates(before, 'Değişiklik geri alındı');
+      const u = before.undo;
+      st.rateHist = u.hist; st.rateLog = u.log; for (const k of RK) st[k] = before[k];
+      db.history = JSON.parse(u.history); syncRates(); saveSettings();
       rerenderKeep(); snack('Eski ücretlere dönüldü', null, null, 'reset');
     },
     async revertRates(i) {
       const e = (st.rateLog || [])[i]; if (!e) return;
       const t = RK.map((k) => `${RNAME[k]}: ${tl(e.from[k])} TL`).join('\n');
-      if (!(await confirmS(i === 0 ? 'Son değişiklik geri alınsın mı?' : `“${e.reason}” öncesine dönülsün mü?`, `Ücretler şu hale getirilecek:\n${t}\n\nKayıtlı ayların değişmez.`, 'Eski haline dön', false, 'reset'))) return;
-      setRates({ ...e.from }, i === 0 ? 'Değişiklik geri alındı' : `“${e.reason}” öncesine dönüldü`);
+      if (!(await confirmS(i === 0 ? 'Son değişiklik geri alınsın mı?' : `“${e.reason}” öncesine dönülsün mü?`, `Ücretler şu hale getirilecek:\n${t}${e.ym ? `\n\n${ymT(e.ym)} ve sonrası yeniden hesaplanır.` : ''}`, 'Eski haline dön', false, 'reset'))) return;
+      const why = i === 0 ? 'Değişiklik geri alındı' : `“${e.reason}” öncesine dönüldü`;
+      if (e.hist) {
+        const cur = JSON.parse(JSON.stringify(st.rateHist || []));
+        st.rateHist = JSON.parse(JSON.stringify(e.hist)); syncRates();
+        logRates(e.to, e.from, why, e.ym, cur); reRate(e.ym || (rateAt(nowK()) || { from: nowK() }).from); saveSettings();
+      } else setRates({ ...e.from }, why, nowK());
       rerenderKeep(); snack('Ücretler eski haline döndü', null, null, 'reset');
     },
     setProfile(k, v) { v = String(v).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60); st.profile = { ...st.profile, [k]: v, set: true }; saveSettings(); },
@@ -1651,10 +1699,12 @@ function WEBAPP(core, BOOT, ROLES) {
         } });
       if (t == null || factor == null) return;
       const pctTxt = t.includes('%') ? t.replace(/\s/g, '') : `yeni net ${t}`;
-      const before = setRates({ net: r2(st.net * factor), fmRate: r2(st.fmRate * factor), bayramRate: r2(st.bayramRate * factor) }, `Zam uygulandı (${pctTxt})`);
+      const ym = await A.askFrom(false); if (ym === undefined) return;
+      const was = ratesNow(), to = { net: r2(st.net * factor), fmRate: r2(st.fmRate * factor), bayramRate: r2(st.bayramRate * factor) };
+      const before = setRates(to, `Zam uygulandı (${pctTxt})`, ym);
       rerenderKeep();
       const r = await sheet({ icon: 'check', color: 'green', title: 'Zam uygulandı',
-        text: `Net maaş: ${tl(before.net)} → ${tl(st.net)} TL\nFazla mesai: ${tl(before.fmRate)} → ${tl(st.fmRate)} TL/sa\nBayram: ${tl(before.bayramRate)} → ${tl(st.bayramRate)} TL/sa\n\nDenemek için girdiysen geri alabilirsin. Değişikliklerin tamamı Ayarlar → Ücret geçmişi’nde durur.`,
+        text: `Net maaş: ${tl(was.net)} → ${tl(to.net)} TL\nFazla mesai: ${tl(was.fmRate)} → ${tl(to.fmRate)} TL/sa\nBayram: ${tl(was.bayramRate)} → ${tl(to.bayramRate)} TL/sa${ym ? `\n\n${ymT(ym)} ve sonrası için geçerli. Önceki aylar eski maaşla kalır.` : ''}`,
         actions: [{ t: 'Geri al', v: 2 }, { t: 'Tamam', v: 1, primary: true }] });
       if (r.v === 2) A.undoRates(before);
     },
@@ -1710,7 +1760,7 @@ function WEBAPP(core, BOOT, ROLES) {
     },
     async cloudMenu() {
       const l = await new Promise((ok) => { cloudWant = ok; nat('cloudList'); setTimeout(() => { if (cloudWant === ok) { cloudWant = null; ok([]); } }, 3000); });
-      const r = await sheet({ icon: 'cloud', color: 'blue', title: 'iCloud yedeği', text: 'Her değişiklikten sonra kendiliğinden alınır. Çizelge fotoğrafları yedeğe girmez.',
+      const r = await sheet({ icon: 'cloud', color: 'blue', title: 'iCloud yedeği', text: 'Her gün ve her değişiklikten sonra kendiliğinden alınır; değişen bir şey yoksa eskisi kalır. Çizelge fotoğrafları yedeğe girmez.',
         content: `<div class="opts"><button class="opt tap" data-o="-1"><span>${ic('cloud')}Şimdi yedekle</span></button>${l.map((x, i) => `<button class="opt tap" data-o="${i}"><span>${ic('download')}Geri yükle: ${esc(whenT(x.at))}</span></button>`).join('')}</div>`,
         init: (box, fire, close) => box.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => { haptic(); close(10 + +b.dataset.o); })) });
       if (r.v === 9) { cloudSent = 0; if (!hasData()) snack('Yedeklenecek kayıt yok', null, null, 'info'); else { cloudSent = -1; cloudPush(); snack('Yedekleniyor'); } }
@@ -1772,7 +1822,7 @@ function WEBAPP(core, BOOT, ROLES) {
       if (!(await confirmS('Varsayılanlara dönülsün mü?', 'Ücretler, kurallar ve ayarlar sıfırlanır. Profilin ve kayıtlı hesapların silinmez.', 'Sıfırla', true, 'reset'))) return;
       const before = ratesNow();
       db.settings = { profile: st.profile, theme: st.theme, palette: st.palette, customColor: st.customColor, layout: st.layout, lookPicked: st.lookPicked, onboarded: st.onboarded, icra: st.icra, rateLog: st.rateLog, backupRem: st.backupRem }; st = getSettings();
-      logRates(before, 'Varsayılanlara dönüldü'); saveSettings(); applyTheme(); render('fade');
+      logRates(before, ratesNow(), 'Varsayılanlara dönüldü', null, null); saveSettings(); applyTheme(); render('fade');
       snack('Varsayılan ayarlara dönüldü');
     },
   };
@@ -1861,7 +1911,7 @@ function WEBAPP(core, BOOT, ROLES) {
       });
       Object.assign(A, VD.actions);
       window.__VD = VD;
-      window.__AY = () => calc; window.__DB = () => db; window.__ZAM = (net) => setRates({ ...ratesNow(), net }, 'test'); // testler ekrandaki hesabı ve kayıtları okur
+      window.__AY = () => calc; window.__DB = () => db; window.__ZAM = (net, ym) => { const r = setRates({ ...ratesNow(), net }, 'test', ym); rerenderKeep(); return r; }; // testler ekrandaki hesabı ve kayıtları okur
     } catch (e) { VD = null; }
   }
 
@@ -1874,16 +1924,16 @@ function WEBAPP(core, BOOT, ROLES) {
     render();
     if (!st.lookPicked) setTimeout(() => showLookPicker(), 450);
   }
-  allHist(); onRates = allHist;
+  syncRates(); allHist(); onRates = allHist;
   persist(); booting = false;
   if (VD) { try { VD.boot(); } catch (e) {} }
   setTimeout(() => updCheck(false), 1500);
   if (cloudOn()) {
     onSave = () => { clearTimeout(cloudTm); cloudTm = setTimeout(cloudPush, 4000); };
     // uygulamadan çıkarken bekleyen yedek hemen alınır
-    document.addEventListener('visibilitychange', () => { if (document.hidden && cloudTm) cloudPush(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cloudTm) cloudPush(); } else if (hasData() && db.cloudDay !== new Date().toDateString()) { cloudSent = -1; cloudPush(); } });
     if (hasData()) setTimeout(() => { cloudSent = -1; cloudPush(); }, 6000);
     else for (const t of [1200, 5000, 12000]) setTimeout(() => { if (!hasData() && !cloudAsked && !cloudWant) nat('cloudList'); }, t);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => updCheck(false), 800); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; setTimeout(() => updCheck(false), 800); if (syncRates()) { saveSettings(); if (!document.querySelector('.sheet')) rerenderKeep(); } });
 }

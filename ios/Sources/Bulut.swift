@@ -4,18 +4,27 @@ import Foundation
 // "son" her değişiklikte yenilenir; "onceki" en az bir hafta önceki hali ya da başka bir kurulumdan kalan yedektir.
 enum Bulut {
     static let depo = NSUbiquitousKeyValueStore.default
+    static var dolu = false // iCloud sınırı aşıldı uyarısı geldi
     static let sinir = 480_000 // iki yedek birlikte iCloud'un 1 MB sınırını aşmasın
     static var acik: Bool { (Bundle.main.object(forInfoDictionaryKey: "MGBulut") as? String) == "1" }
 
     static func basla(_ degisti: @escaping () -> Void) {
         guard acik else { return }
-        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: depo, queue: .main) { _ in degisti() }
+        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: depo, queue: .main) { n in
+            dolu = (n.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int) == NSUbiquitousKeyValueStoreQuotaViolationChange
+            degisti()
+        }
         depo.synchronize()
     }
 
-    static func kaydet(kimlik: String, json: String) -> String {
+    static func kaydet(kimlik: String, json: String, ozet: String) -> String {
         guard acik else { return "{\"ok\":false}" }
-        guard FileManager.default.ubiquityIdentityToken != nil else { return "{\"ok\":false,\"err\":\"hesap\"}" }
+        if dolu { return "{\"ok\":false,\"err\":\"boyut\"}" }
+        // içerik değişmediyse eski yedek olduğu gibi kalır
+        if let s = depo.dictionary(forKey: "son"), s["v"] is Data, let t = s["t"] as? Double, !ozet.isEmpty, s["h"] as? String == ozet, s["k"] as? String == kimlik {
+            depo.synchronize()
+            return "{\"ok\":true,\"same\":true,\"at\":\"\(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: t)))\"}"
+        }
         guard let v = try? (Data(json.utf8) as NSData).compressed(using: .zlib) as Data else { return "{\"ok\":false}" }
         guard v.count < sinir else { return "{\"ok\":false,\"err\":\"boyut\"}" }
         let simdi = Date().timeIntervalSince1970
@@ -25,8 +34,8 @@ enum Bulut {
             let eski = simdi - ((o?["t"] as? Double) ?? 0) > 14 * 86400
             if baska || o == nil || eski { depo.set(s, forKey: "onceki") }
         }
-        depo.set(["v": v, "t": simdi, "k": kimlik] as [String: Any], forKey: "son")
-        depo.synchronize()
+        depo.set(["v": v, "t": simdi, "k": kimlik, "h": ozet] as [String: Any], forKey: "son")
+        guard depo.synchronize(), depo.dictionary(forKey: "son")?["h"] as? String == ozet else { return "{\"ok\":false}" }
         return "{\"ok\":true}"
     }
 
