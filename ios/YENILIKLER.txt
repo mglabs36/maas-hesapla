@@ -1,2 +1,3 @@
-Yapay zekâlı Siri artık vardiyalarına doğrudan bakabiliyor: “Ayın 25’inde çalışıyor muyum”, “Cuma kimlerle çalışıyorum”, “Bu ay maaşım ne kadar”.
+Yeni Liquid Glass arayüzü: alt menü, pencereler ve menüler iPhone’un gerçek cam görünümünde; sayfalar daha sade ve düzenli.
+Eski görünümler duruyor: Ayarlar › Görünüm ve tema.
 Bu sürüm için Geliştirici Modu açık olmalı (iPhone Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu).
