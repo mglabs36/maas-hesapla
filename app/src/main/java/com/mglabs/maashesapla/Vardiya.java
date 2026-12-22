@@ -259,7 +259,7 @@ public final class Vardiya {
         b.setSmallIcon(R.drawable.ic_mono).setContentTitle(title).setContentText(sub != null && !sub.isEmpty() ? sub : body).setAutoCancel(true).setContentIntent(pOpen)
                 .setCategory(alarm ? Notification.CATEGORY_ALARM : Notification.CATEGORY_REMINDER)
                 .setStyle(new Notification.BigTextStyle().setBigContentTitle(title).bigText((sub != null && !sub.isEmpty() ? sub + "\n" : "") + (body == null ? "" : body)
-                        + (in.getStringExtra("team") != null && !in.getStringExtra("team").isEmpty() ? "\nBugün çalışacağın ekip: " + in.getStringExtra("team") : "")))
+                        + (in.getStringExtra("team") != null && !in.getStringExtra("team").isEmpty() ? "\nÇalışacağın ekip: " + in.getStringExtra("team") : "")))
                 .setVisibility(Notification.VISIBILITY_PUBLIC).setColor(Color.parseColor("#46699C")).setShowWhen(true);
         if (in.getStringExtra("code") != null && !in.getStringExtra("code").isEmpty()) b.setLargeIcon(badge(in.getStringExtra("code"), in.getStringExtra("color")));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX);

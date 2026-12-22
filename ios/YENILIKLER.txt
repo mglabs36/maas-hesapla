@@ -1,5 +1,4 @@
-Zam girerken hangi aydan geçerli olduğu soruluyor; önceki aylar eski maaşla kalıyor.
-iCloud yedeği düzeldi: her gün ve her değişiklikte kendiliğinden alınıyor.
-Takvimde güneş ve ayın yanında 1 ve 2 de yazıyor, boş günler yine OFF.
-Halkada sabit maaş ve mesai ayrı renkte; tekrarlanan ve sıfır olan kutular kalktı.
-Siri için yeni bir sayfa: Ayarlar, Siri.
+Bildirimde ve Vardiya sayfasında ekip doğru günle yazıyor: bugün, yarın ya da tarih.
+Vardiyan bitince sayfa kendiliğinden sıradaki vardiyanın ekibine geçiyor.
+“Şimdi yedekle” artık gerçekten yeniden yedekliyor ve saati güncelliyor.
+Bildirimdeki kocaman rakam ince bir şeride dönüştü, tekrar eden yazılar kalktı.

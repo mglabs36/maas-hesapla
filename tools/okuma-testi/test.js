@@ -139,6 +139,21 @@ const CASES = [
     ['10:37331 11:37331 12:50000 9:37331', true, '10:37331 11:37331 12:50000 8:37331 9:37331', true, true, 37331, '10:40000 11:40000 12:40000 8:40000 9:40000']);
     await dene('gün sayısı aydan bulunur', "(o) => { o.vardiya.months = {}; o.draft = { label: 'Kasım 2025', year: 2025, month: 11, days: 31, shifts: 5 }; }", "async (git) => { const d = () => window.__AY().days; const a = d(); await git(12); return [a, d()]; }", [30, 31]);
     await dene('gelecek ay Geçmişe girmez', "(o) => { const n = new Date(); const y = n.getFullYear() + 1; o.vardiya.months = { [y + '-12']: { cells: { 1: '1', 2: '1' }, team: [] } }; }", "async (git, al, w) => [window.__DB().history.length, Object.keys(window.__DB().drafts).length > 0]", [0, true]);
+    // Ekip hangi güne ait: vardiya sürerken, bitince, gece yarısından sonra, izinden önce; bildirimde de aynı
+    for (const [ad, an, bek] of [
+      ['vardiya sürerken', '2025-12-10T12:00', ['Şu an çalıştığın ekip', 'ALİ KAYA', "19:00'da"]],
+      ['vardiya bitince yarın', '2025-12-10T20:03', ['Yarın çalışacağın ekip', 'VELİ DEMİR', "07:00'de"]],
+      ['sabah, vardiyadan önce', '2025-12-10T05:00', ['Bugün çalışacağın ekip', 'ALİ KAYA', "07:00'de"]],
+      ['gece yarısından sonra', '2025-12-13T02:00', ['Şu an çalıştığın ekip', 'CAN ARSLAN', "07:00'de"]],
+      ['boş günlerde', '2025-12-13T09:00', ['16 Aralık Salı günü çalışacağın ekip', 'EFE KOÇ', '']],
+    ]) await dene('ekip · ' + ad, `(o) => { const G = Date, fark = new G('${an}').getTime() - G.now(); window.Date = class extends G { constructor(...a) { if (a.length) super(...a); else super(G.now() + fark); } static now() { return G.now() + fark; } };
+        const c = {}; for (let d = 1; d <= 31; d++) c[d] = 'OFF'; Object.assign(c, { 10: '1', 11: '1', 12: '2', 16: '1' }); const T = (n, d, k) => { const x = {}; for (let i = 1; i <= 31; i++) x[i] = i === d ? k : 'OFF'; return { n, c: x }; };
+        o.vardiya.months = { '2025-12': { cells: c, team: [T('ALİ KAYA', 10, '1'), T('VELİ DEMİR', 11, '1'), T('CAN ARSLAN', 12, '2'), T('EFE KOÇ', 16, '1')] } }; }`,
+      `async (git, al, w) => { A.tab('shift'); await w(150); const h = [...document.querySelectorAll('#main .sec-h, #main h2, #main h3')].map((x) => x.innerText).join('|'); const s = document.querySelector('.v-sub').innerText; const bek = ${JSON.stringify(bek)};
+        return [document.querySelector('#main').innerText.toLocaleLowerCase('tr-TR').includes(bek[0].toLocaleLowerCase('tr-TR')), document.querySelector('.v-team').innerText.trim() === bek[1], s.includes(bek[2])]; }`, [true, true, true]);
+    await dene('bildirimde ekip günü', `(o) => { const G = Date, fark = new G('2025-12-09T09:00').getTime() - G.now(); window.Date = class extends G { constructor(...a) { if (a.length) super(...a); else super(G.now() + fark); } static now() { return G.now() + fark; } };
+        o.vardiya.months = { '2025-12': { cells: { 10: '1', 12: '2' }, team: [{ n: 'ALİ KAYA', c: { 10: '1', 12: '2' } }] } }; o.vardiya.notif = { on: true, codes: { 1: { on: true, mode: 'at', at: '20:00', prev: true }, 2: { on: true, mode: 'before', before: 120 } } }; }`,
+      "async () => window.__VD._t.plan().notifs.filter((x) => x.id[0] === 'v').map((x) => x.title + ' / ' + x.body)", ['Yarın gündüz vardiyan var / Yarın çalışacağın ekip: ALİ KAYA', 'Bugün gece vardiyan var / Bugün çalışacağın ekip: ALİ KAYA']);
     await dene('kaydedilen ay Geçmişteki haliyle açılır', "(o) => { o.vardiya.months = {}; o.history = [{ id: 1, title: 'Ekim 2025', total: 1, created_at: '2025-11-01', input: { d: { label: 'Ekim 2025', year: 2025, month: 10, days: 31, shifts: 22, izin: 1, bayram: 0, ekList: [] }, r: { total: 1 } } }]; }", 'async (git) => [await git(10), await git(9)]', ['10/22/1/0', '9/0/0/0']);
   }
   await br.close();

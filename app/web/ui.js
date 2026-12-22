@@ -913,21 +913,31 @@ function WEBAPP(core, BOOT, ROLES) {
   // içerik özeti: tarih alanları dışında aynıysa yedek yenilenmez
   const ozet = (t) => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
   const hasData = () => !!(db.history.length || (db.vardiya && Object.keys(db.vardiya.months || {}).length));
-  function cloudPush() {
+  // elle: “Şimdi yedekle”ye basıldı; içerik aynı olsa da yeniden yazılır. Saat yalnız yedek gerçekten yazılıp geri okununca değişir.
+  let cloudEl = 0;
+  function cloudPush(elle) {
     if (!cloudOn() || !hasData()) return;
     clearTimeout(cloudTm); cloudTm = 0;
-    if (cloudSent === db.updatedAt && db.cloudAt) return;
+    if (!elle && cloudSent === db.updatedAt && db.cloudAt) return;
     db.cloudDay = new Date().toDateString();
     if (!db.cloudId) db.cloudId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     cloudSent = db.updatedAt;
-    const j = A.backupJson(); nat('cloudSave', db.cloudId, j, ozet(j.replace(/"(createdAt|date|appVersion)": "[^"]*",?/g, '')));
+    const j = A.backupJson(); nat('cloudSave', db.cloudId, j, ozet(j.replace(/"(createdAt|date|appVersion)": "[^"]*",?/g, '')), elle ? '1' : '');
+    if (elle) { clearTimeout(cloudEl); cloudEl = setTimeout(() => { cloudEl = 0; cloudErr = 'Yedeklenemedi'; cloudRow(); snack('iCloud’a yedeklenemedi, yeniden dene', null, null, 'info'); }, 10000); }
+  }
+  // Ayarlar'daki satırı yenile (alt pencere kapanıyorsa kapanmasını bekler)
+  function cloudRow(n = 0) {
+    if (ui.tab !== 'set' || ui.stacks.set.length) return;
+    if (document.querySelector('.sheet')) { if (n < 10) setTimeout(() => cloudRow(n + 1), 200); return; }
+    rerenderKeep();
   }
   window.__onCloudSaved = (r) => {
     const o = typeof r === 'string' ? JSON.parse(r) : r, first = !db.cloudAt;
     cloudErr = o.ok ? '' : o.err === 'boyut' ? 'Yedek iCloud sınırını aştı, dosyaya yedekle' : 'Yedeklenemedi';
     if (o.ok) { if (!o.same || !db.cloudAt) db.cloudAt = o.at || new Date().toISOString(); post({ t: 'save', db }); }
     if (first && VD) VD.sync();
-    if (ui.tab === 'set' && !ui.stacks.set.length && !document.querySelector('.sheet')) rerenderKeep();
+    cloudRow();
+    if (cloudEl && !o.same) { clearTimeout(cloudEl); cloudEl = 0; snack(o.ok ? `iCloud yedeği alındı · ${timeTR(db.cloudAt)}` : cloudErr, null, null, o.ok ? 'check' : 'info'); }
   };
   // Boş kurulumda iCloud'da yedek bulunursa bir kez sorulur
   let cloudAsked = false;
@@ -1763,7 +1773,7 @@ function WEBAPP(core, BOOT, ROLES) {
       const r = await sheet({ icon: 'cloud', color: 'blue', title: 'iCloud yedeği', text: 'Her gün ve her değişiklikten sonra kendiliğinden alınır; değişen bir şey yoksa eskisi kalır. Çizelge fotoğrafları yedeğe girmez.',
         content: `<div class="opts"><button class="opt tap" data-o="-1"><span>${ic('cloud')}Şimdi yedekle</span></button>${l.map((x, i) => `<button class="opt tap" data-o="${i}"><span>${ic('download')}Geri yükle: ${esc(whenT(x.at))}</span></button>`).join('')}</div>`,
         init: (box, fire, close) => box.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => { haptic(); close(10 + +b.dataset.o); })) });
-      if (r.v === 9) { cloudSent = 0; if (!hasData()) snack('Yedeklenecek kayıt yok', null, null, 'info'); else { cloudSent = -1; cloudPush(); snack('Yedekleniyor'); } }
+      if (r.v === 9) { cloudSent = 0; if (!hasData()) snack('Yedeklenecek kayıt yok', null, null, 'info'); else cloudPush(true); }
       else if (r.v >= 10 && l[r.v - 10]) nat('cloudLoad', l[r.v - 10].id);
     },
     async applyBackup(text, cloud) {

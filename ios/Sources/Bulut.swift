@@ -17,11 +17,12 @@ enum Bulut {
         depo.synchronize()
     }
 
-    static func kaydet(kimlik: String, json: String, ozet: String) -> String {
+    static func kaydet(kimlik: String, json: String, ozet: String, elle: Bool = false) -> String {
         guard acik else { return "{\"ok\":false}" }
+        if elle { dolu = false }
         if dolu { return "{\"ok\":false,\"err\":\"boyut\"}" }
         // içerik değişmediyse eski yedek olduğu gibi kalır
-        if let s = depo.dictionary(forKey: "son"), s["v"] is Data, let t = s["t"] as? Double, !ozet.isEmpty, s["h"] as? String == ozet, s["k"] as? String == kimlik {
+        if !elle, let s = depo.dictionary(forKey: "son"), s["v"] is Data, let t = s["t"] as? Double, !ozet.isEmpty, s["h"] as? String == ozet, s["k"] as? String == kimlik {
             depo.synchronize()
             return "{\"ok\":true,\"same\":true,\"at\":\"\(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: t)))\"}"
         }
@@ -35,8 +36,10 @@ enum Bulut {
             if baska || o == nil || eski { depo.set(s, forKey: "onceki") }
         }
         depo.set(["v": v, "t": simdi, "k": kimlik, "h": ozet] as [String: Any], forKey: "son")
-        guard depo.synchronize(), depo.dictionary(forKey: "son")?["h"] as? String == ozet else { return "{\"ok\":false}" }
-        return "{\"ok\":true}"
+        // yazılanı geri oku: yedek gerçekten durmuyorsa başarılı denmez
+        guard depo.synchronize(), let y = depo.dictionary(forKey: "son"), y["t"] as? Double == simdi, y["v"] as? Data == v,
+              (try? (v as NSData).decompressed(using: .zlib) as Data) == Data(json.utf8) else { return "{\"ok\":false}" }
+        return "{\"ok\":true,\"at\":\"\(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: simdi)))\"}"
     }
 
     static func liste() -> String {

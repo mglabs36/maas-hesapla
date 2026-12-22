@@ -107,10 +107,11 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
             "h24": (UIColor(red: 0.95, green: 0.86, blue: 0.78, alpha: 1), UIColor(red: 0.48, green: 0.24, blue: 0.07, alpha: 1)),
         ]
         let (bg, fg) = palette[color] ?? (UIColor(red: 0.92, green: 0.90, blue: 0.96, alpha: 1), UIColor(red: 0.35, green: 0.29, blue: 0.56, alpha: 1))
-        let size = CGSize(width: 180, height: 180)
+        // Bildirim açılınca ekranı kaplamasın diye ince bir şerit; küçük görselde şeridin ortasındaki kare görünür
+        let size = CGSize(width: 1080, height: 180)
         let img = UIGraphicsImageRenderer(size: size).image { ctx in
             bg.setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 44).fill()
+            ctx.fill(CGRect(origin: .zero, size: size))
             let font = UIFont.systemFont(ofSize: code.count > 2 ? 64 : 96, weight: .heavy)
             let attr: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: fg]
             let t = code as NSString
@@ -123,7 +124,10 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
         let safe = code.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
         let url = dir.appendingPathComponent("\(safe)-\(UUID().uuidString.prefix(6)).png")
         do { try data.write(to: url) } catch { return nil }
-        return try? UNNotificationAttachment(identifier: "rozet", url: url, options: [UNNotificationAttachmentOptionsThumbnailHiddenKey: false])
+        return try? UNNotificationAttachment(identifier: "rozet", url: url, options: [
+            UNNotificationAttachmentOptionsThumbnailHiddenKey: false,
+            UNNotificationAttachmentOptionsThumbnailClippingRectKey: CGRect(x: 5.0 / 12, y: 0, width: 1.0 / 6, height: 1).dictionaryRepresentation,
+        ])
     }
     static func notifSound(_ id: String) -> UNNotificationSound {
         id == "default" || id.isEmpty ? .default : UNNotificationSound(named: UNNotificationSoundName(id + ".wav"))
@@ -397,7 +401,7 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
                 c.title = (n["title"] as? String) ?? "Vardiya"
                 if let sub = n["sub"] as? String, !sub.isEmpty { c.subtitle = sub }
                 c.body = (n["body"] as? String) ?? ""
-                if isAlarm, let tm = n["team"] as? String, !tm.isEmpty { c.body += "\nBugün çalışacağın ekip: " + tm }
+                if isAlarm, let tm = n["team"] as? String, !tm.isEmpty { c.body += "\n" + ((n["teamT"] as? String) ?? "Çalışacağın ekip") + ": " + tm }
                 c.sound = isAlarm ? VardiyaNative.notifSound((n["sound"] as? String) ?? "default") : .default
                 c.threadIdentifier = isAlarm ? "vardiya.alarm" : "vardiya"
                 if #available(iOS 15.0, *) {

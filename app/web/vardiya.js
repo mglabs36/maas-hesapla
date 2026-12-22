@@ -160,6 +160,10 @@ function VARDIYA(X) {
     const k = Math.round((b - a) / 86400000);
     return k === 0 ? 'Bugün' : k === 1 ? 'Yarın' : k === -1 ? 'Dün' : `${dt.getDate()} ${AYLAR[dt.getMonth()]} ${DAYS[dt.getDay()]}`;
   }
+  // “Bugün çalışacağın ekip”, “Yarın çalışacağın ekip”, “25 Aralık Cuma günü çalışacağın ekip”: gün, bakılan ana göre yazılır
+  const ekipT = (dt, now) => { const g = dayWord(dt, now); return `${/^(Bugün|Yarın|Dün)$/.test(g) ? g : `${g} günü`} çalışacağın ekip`; };
+  // 07:00'de, 19:00'da: saatin okunuşuna göre ek
+  const saatDe = (dt) => { const h = dt.getHours(), m = dt.getMinutes(), n = m || h, e = n === 0 ? 'da' : n % 10 ? ['', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'][n % 10] : { 10: 'da', 20: 'de', 30: 'da', 40: 'ta', 50: 'de' }[n]; return `${fmtHM(h * 60 + m)}'${e}`; };
   function status(now = new Date()) {
     const list = shiftsAround(now, 45);
     const cur = list.find((x) => x.start && x.start <= now && x.end > now);
@@ -185,7 +189,7 @@ function VARDIYA(X) {
         const tt = x.def.parts ? span(x.code) : `${fmtHM(x.start.getHours() * 60 + x.start.getMinutes())}–${fmtHM(x.end.getHours() * 60 + x.end.getMinutes())}`;
         const dl = x.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
         if (at > now) notifs.push({ id: `v${key}`, at: at.getTime(), title: `${dayWord(x.start, at)} ${x.def.t.toLocaleLowerCase('tr-TR')} vardiyan var`, sub: `${dl} · ${tt}`,
-          body: `${x.def.t} vardiyası ${tt} saatleri arasında.${w.length ? `\nBugün çalışacağın ekip: ${w.slice(0, 8).join(', ')}${w.length > 8 ? ` ve ${w.length - 8} kişi daha` : ''}.` : ''}`, code: x.code, kind: x.def.kind, color: x.def.c || '' });
+          body: w.length ? `${ekipT(x.start, at)}: ${w.slice(0, 8).join(', ')}${w.length > 8 ? ` ve ${w.length - 8} kişi daha` : ''}` : '', code: x.code, kind: x.def.kind, color: x.def.c || '' });
       }
       const ac = n.alarm[x.code] || (x.code === 'OR' || x.code === '1+2' ? n.alarm['1'] : x.code === '2+1' ? n.alarm['2'] : null) || null;
       if (n.alarmOn && ac && ac.on) {
@@ -193,7 +197,7 @@ function VARDIYA(X) {
         (ac.list || []).forEach((it, i) => {
           if (it.scope === 'one' && it.date !== `${x.y}-${p2(x.m)}-${p2(x.d)}`) return;
           const at = dateAt(x.y, x.m, x.d - (it.prev ? 1 : 0), C.hm(it.at) || 0);
-          if (at > now) alarms.push({ id: `a${key}${i}`, at: at.getTime(), title: `${x.def.t} vardiyası · ${fmtHM(x.start.getHours() * 60 + x.start.getMinutes())}`, body: `${x.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })} · ${x.def.parts ? span(x.code) : `${fmtHM(x.start.getHours() * 60 + x.start.getMinutes())}–${fmtHM(x.end.getHours() * 60 + x.end.getMinutes())}`}`, code: x.code, kind: x.def.kind, color: x.def.c || '', snooze: n.snooze || 0, sound: n.alarmSound.id || 'default', vol: n.alarmVol, ramp: !!n.alarmRamp, vib: n.alarmVib !== false, team: tw.slice(0, 12).join(', '), teamN: tw.length });
+          if (at > now) alarms.push({ id: `a${key}${i}`, at: at.getTime(), title: `${x.def.t} vardiyası · ${fmtHM(x.start.getHours() * 60 + x.start.getMinutes())}`, body: `${x.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })} · ${x.def.parts ? span(x.code) : `${fmtHM(x.start.getHours() * 60 + x.start.getMinutes())}–${fmtHM(x.end.getHours() * 60 + x.end.getMinutes())}`}`, code: x.code, kind: x.def.kind, color: x.def.c || '', snooze: n.snooze || 0, sound: n.alarmSound.id || 'default', vol: n.alarmVol, ramp: !!n.alarmRamp, vib: n.alarmVib !== false, team: tw.slice(0, 12).join(', '), teamT: ekipT(x.start, at), teamN: tw.length });
         });
       }
     }
@@ -204,7 +208,7 @@ function VARDIYA(X) {
         const nx = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1);
         const code = cellOf(nx.getFullYear(), nx.getMonth() + 1, nx.getDate());
         if (!code || dt <= now) continue;
-        notifs.push({ id: `e${nx.getFullYear()}${p2(nx.getMonth() + 1)}${p2(nx.getDate())}`, at: dt.getTime(), title: `Yarın: ${label(code)}`, body: 'Vardiya çizelgene göre yarınki durumun' });
+        notifs.push({ id: `e${nx.getFullYear()}${p2(nx.getMonth() + 1)}${p2(nx.getDate())}`, at: dt.getTime(), title: `Yarın: ${label(code)}`, body: def(code).kind === 'shift' ? (() => { const t = teamOn(nx.getFullYear(), nx.getMonth() + 1, nx.getDate()), l = t ? t.list.map((p) => p.n) : []; return l.length ? `Yarın çalışacağın ekip: ${l.slice(0, 8).join(', ')}${l.length > 8 ? ` ve ${l.length - 8} kişi daha` : ''}` : ''; })() : 'Yarın çalışmıyorsun' });
       }
     }
     if (n.on && n.remind !== false) {
@@ -421,21 +425,33 @@ function VARDIYA(X) {
 
   // =================== ANA EKRAN ===================
   const withChips = (list, code) => list.map((p) => `<span>${esc(p.n)}${p.c !== code ? ` <em>${esc(p.c)}</em>` : ''}</span>`).join('');
+  function heroTxt(S, now) {
+    if (S.cur) return { big: `${S.cur.def.t} vardiyasındasın`, sub: `${saatDe(S.cur.end)} bitiyor · ${dur(S.cur.end - now)} kaldı`, cap: 'Şu an' };
+    if (S.todayCode && def(S.todayCode).kind !== 'shift') return { big: def(S.todayCode).t, sub: S.next ? `Sonraki: ${dayWord(S.next.start, now)} ${label(S.next.code)}` : '', cap: 'Bugün' };
+    if (S.next) return { big: `${dayWord(S.next.start, now)} ${S.next.def.t.toLocaleLowerCase('tr-TR')}`, sub: `${saatDe(S.next.start)} başlıyor · ${dur(S.next.start - now)} sonra`, cap: 'Sıradaki' };
+    return { big: 'Yaklaşan vardiya yok', sub: 'Yeni ayın çizelgesini ekleyebilirsin', cap: 'Bugün' };
+  }
+  // Vardiya başlayınca, bitince ya da gün değişince sayfa kendiliğinden yenilenir; kalan süre her dakika güncellenir
+  let durum = '';
+  const durumK = (S, now) => `${now.toDateString()}|${S.cur ? S.cur.start.getTime() : ''}|${S.next ? S.next.start.getTime() : ''}`;
+  function tazele() {
+    if (document.hidden || ui.tab !== 'shift' || (ui.stacks.shift || []).length || document.querySelector('.sheet')) return;
+    const now = new Date(), S = status(now);
+    if (durum && durum !== durumK(S, now)) { X.rerender(); return; }
+    const el = document.querySelector('#main .v-sub'); if (el) el.textContent = heroTxt(S, now).sub;
+  }
   function view() {
     const { y, m } = curYm();
     const rec = monthOf(y, m);
     const now = new Date();
     const S = status(now);
     const nm = myName();
+    durum = durumK(S, now);
     let h = topBar('Vardiyalarım', { over: nm || 'Nöbet çizelgen', actions: iconBtn('add', 'A.vAdd()', 'Çizelge ekle', 'soft') + (rec ? iconBtn('more', `A.vMore(this,${y},${m})`, 'Diğer', 'soft') : '') });
     if (!nm) h += card(row({ icon: 'person', color: 'gold', title: 'Adını soyadını yaz', sub: 'Çizelgede seni bulabilmem için gerekli', act: 'A.vName()' }));
     // Bugün / sıradaki vardiya
     if (Object.keys(V().months).length) {
-      let big, sub = '', cap = 'Bugün';
-      if (S.cur) { big = `${S.cur.def.t} vardiyasındasın`; sub = `${fmtHM(S.cur.end.getHours() * 60 + S.cur.end.getMinutes())}'de bitiyor · ${dur(S.cur.end - now)} kaldı`; cap = 'Şu an'; }
-      else if (S.todayCode && def(S.todayCode).kind !== 'shift') { big = def(S.todayCode).t; sub = S.next ? `Sonraki: ${dayWord(S.next.start, now)} ${label(S.next.code)}` : ''; }
-      else if (S.next) { big = `${dayWord(S.next.start, now)} ${S.next.def.t.toLocaleLowerCase('tr-TR')}`; sub = `${fmtHM(S.next.start.getHours() * 60 + S.next.start.getMinutes())}'de başlıyor · ${dur(S.next.start - now)} sonra`; cap = 'Sıradaki'; }
-      else { big = 'Yaklaşan vardiya yok'; sub = 'Yeni ayın çizelgesini ekleyebilirsin'; }
+      const { big, sub, cap } = heroTxt(S, now);
       const nx = S.list.filter((x) => new Date(x.y, x.m - 1, x.d) >= new Date(now.getFullYear(), now.getMonth(), now.getDate())).slice(0, 7);
       h += `<section class="hero v-hero"><div class="hero-top"><span class="pill static">${ic('event')}<span>${esc(cap)}</span></span></div>`
         + `<div class="v-big">${esc(big)}</div><div class="v-sub">${esc(sub)}</div>`
@@ -458,9 +474,9 @@ function VARDIYA(X) {
       row({ lead: `<span class="tile green hi">${ic('wallet')}</span>`, title: `${tl(P.T.final)} ₺`, sub: `${AYLAR[m - 1]} tahmini net${P.elle ? ' · elle değiştirildi' : ''}`, act: `A.vGoCalc(${y},${m})`, cls: 'v-pay' }),
       ...(sm.hol.length ? [row({ icon: 'star', color: 'gold', title: `Bayram mesaisi ${num(sm.bayram)} saat`, act: `A.vBayram(${y},${m})` })] : []),
     );
-    // Bugün çalışacağın ekip
-    const tm = teamOn(now.getFullYear(), now.getMonth() + 1, now.getDate());
-    if (tm) h += secH('Bugün çalışacağın ekip', `<em>${esc(label(tm.code))}</em>`) + card(`<div class="v-team"><div>${tm.list.length ? tm.list.map((p) => `<span>${esc(p.n)}${p.c !== tm.code ? ` <em>${p.c === '3' ? '07–17' : esc(p.c)}</em>` : ''}</span>`).join('') : '<span class="none">Aynı saatlerde başka kimse yok</span>'}</div></div>`);
+    // Ekip: vardiyadaysan şu anki, değilsen sıradaki vardiyanın ekibi (bitmiş vardiyanın ekibi gösterilmez)
+    const vt = S.cur || S.next, tm = vt ? teamOn(vt.y, vt.m, vt.d) : null;
+    if (tm) h += secH(S.cur ? 'Şu an çalıştığın ekip' : ekipT(vt.start, now), `<em>${esc(label(tm.code))}</em>`) + card(`<div class="v-team"><div>${tm.list.length ? tm.list.map((p) => `<span>${esc(p.n)}${p.c !== tm.code ? ` <em>${p.c === '3' ? '07–17' : esc(p.c)}</em>` : ''}</span>`).join('') : '<span class="none">Aynı saatlerde başka kimse yok</span>'}</div></div>`);
     // Araçlar
     const k = ymKey(y, m), lb = leaveBalance();
     const T4 = [['event', 'Çizelge', `A.push('v_chart','${k}')`, 'blue'], ...(rec.team && rec.team.length ? [['person', 'Ekip', `A.push('v_team','${k}')`, 'purple']] : []),
@@ -3126,10 +3142,11 @@ function VARDIYA(X) {
     V();
     sync();
     setTimeout(() => autoSync(false), 0);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); else if (N && typeof N.siriSync === 'function') try { nat('siriSync', JSON.stringify(siriData())); } catch (e) { /* */ } });
+    setInterval(tazele, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); tazele(); } else if (N && typeof N.siriSync === 'function') try { nat('siriSync', JSON.stringify(siriData())); } catch (e) { /* */ } });
     // Siri / widget gibi yerlerden "vardiya sekmesini aç" isteği
     window.__openShift = () => { try { X.goTab('shift'); } catch (e) {} };
   }
 
-  return { view, sub, calcBanner, setRows, notifSub, hasSheet: (y, m) => !!monthOf(y, m), autoSync: () => autoSync(false), boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
+  return { view, sub, calcBanner, setRows, notifSub, hasSheet: (y, m) => !!monthOf(y, m), autoSync: () => autoSync(false), boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, plan, tazele, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
 }
