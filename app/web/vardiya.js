@@ -46,14 +46,26 @@ function VARDIYA(X) {
     return v;
   }
   const save = () => { X.persist(); sync(); autoSync(false); };
-  // Otomatik aktarma: Hesapla sayfasındaki ay için çizelgede kayıt varsa değerleri kendiliğinden günceller.
+  // Otomatik aktarma: çizelgesi olan BÜTÜN ayların hesabını kendiliğinden günceller (ay ekranda açık olmasa da).
   // Kullanıcı aktarılan değerleri sonradan elle değiştirdiyse o aya bir daha dokunmaz.
   let autoBusy = false;
   function autoSync(force) {
     const v = V();
     if (!v.autoApply || autoBusy || typeof X.applyToCalc !== 'function') return false;
-    const c = X.calc(); if (!c || !monthOf(c.year, c.month)) return false;
-    const k = ymKey(c.year, c.month);
+    const c0 = X.calc(); if (!c0) return false;
+    let n = 0;
+    autoBusy = true;
+    try {
+      for (const k of Object.keys(v.months)) {
+        const p = ymParse(k), open = p.y === c0.year && p.m === c0.month;
+        if (X.withMonth(p.y, p.m, (c) => autoOne(c, k, force && open))) n++;
+      }
+    } finally { autoBusy = false; }
+    if (n) { X.persist(); X.rerender(); }
+    return n > 0;
+  }
+  function autoOne(c, k, force) {
+    const v = V();
     const sg = suggest(c.year, c.month);
     const cur = { shifts: c.shifts, izin: c.izin, bayram: r2(c.bayram || 0) };
     const want = { shifts: sg.shifts, izin: sg.izin, bayram: r2(sg.bayram) }, w = JSON.stringify(want);
@@ -69,8 +81,7 @@ function VARDIYA(X) {
         if (!tasinmis) return false;
       }
     }
-    autoBusy = true;
-    try { X.applyToCalc(c.year, c.month, { ...want, want: w, quiet: true }); } finally { autoBusy = false; }
+    X.applyToCalc(c.year, c.month, { ...want, want: w, quiet: true });
     return true;
   }
   const st = () => X.st();
@@ -438,13 +449,15 @@ function VARDIYA(X) {
       + `<div class="v-count"><span><b>${sm.g}</b> gündüz</span><span><b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> izinli</span>${sm.izin + sm.none ? `<span><b>${sm.izin + sm.none}</b> diğer</span>` : ''}</div></div>`;
     // Maaş hesabı
     const P = projection(y, m);
-    const c = X.calc();
-    const same = c.year === y && c.month === m;
-    const inSync = same && c.shifts === P.sg.shifts && c.izin === P.sg.izin && r2(c.bayram || 0) === r2(P.sg.bayram);
+    const c = X.draftOf(y, m); // o ayın kendi hesabı (Hesapla sayfasında başka ay açık olsa da)
+    const auto = !!V().autoApply;
+    const inSync = !!c && c.shifts === P.sg.shifts && c.izin === P.sg.izin && r2(c.bayram || 0) === r2(P.sg.bayram);
+    if (!inSync && auto) setTimeout(() => autoSync(false), 0);
     h += secH('Maaş hesabı', `<em>${esc(AYLAR[m - 1])}</em>`) + card(
       row({ icon: 'wallet', color: 'green', title: `Tahmini net ${tl(P.T.final)} ₺`, sub: `${P.sg.shifts} vardiya${P.sg.izin ? ` · ${P.sg.izin} gün izin` : ''}${P.sg.bayram ? ` · ${num(P.sg.bayram)} sa bayram` : ''} ile hesaplandı` }),
-      inSync ? row({ icon: 'check', color: 'teal', title: 'Vardiya Çizelgesinden Aktarıldı', sub: 'Değerleri Hesapla sayfasından istediğin zaman değiştirebilirsin', act: "A.tab('calc')" })
-        : row({ icon: 'upload', color: 'blue', title: 'Maaş hesabına aktar', sub: same ? `Hesapla sayfasında şu an ${c.shifts} vardiya · ${c.izin} izin · ${num(c.bayram || 0)} sa bayram` : 'Aktarmadan önce değerleri düzeltebilirsin', act: `A.vApply(${y},${m})`, trail: '<span class="v-go">Aktar</span>' }),
+      inSync ? row({ icon: 'check', color: 'teal', title: 'Vardiya Çizelgesinden Aktarıldı', sub: 'Değerleri Hesapla sayfasından istediğin zaman değiştirebilirsin', act: `A.vGoCalc(${y},${m})` })
+        : auto && c ? row({ icon: 'edit', color: 'gold', title: 'Elle değiştirdiğin değerler duruyor', sub: `Hesapta ${c.shifts} vardiya · ${c.izin} izin · ${num(c.bayram || 0)} sa bayram. İstersen çizelgedekini aktar`, act: `A.vApply(${y},${m})`, trail: '<span class="v-go">Aktar</span>' })
+        : row({ icon: 'upload', color: 'blue', title: 'Maaş hesabına aktar', sub: c ? `Hesapla sayfasında şu an ${c.shifts} vardiya · ${c.izin} izin · ${num(c.bayram || 0)} sa bayram` : 'Aktarmadan önce değerleri düzeltebilirsin', act: `A.vApply(${y},${m})`, trail: '<span class="v-go">Aktar</span>' }),
       ...(sm.hol.length ? [row({ icon: 'star', color: 'gold', title: `Bayram mesaisi ${num(sm.bayram)} saat`, sub: sm.hol.map((x) => `${x.d} ${AYLAR[m - 1].slice(0, 3)} ${def(x.code).t.toLocaleLowerCase('tr-TR')} ${num(x.h)} sa`).join(' · '), act: `A.vBayram(${y},${m})` })] : []),
     );
     // Bugün çalışacağın ekip
@@ -2595,7 +2608,7 @@ function VARDIYA(X) {
     const sg = suggest(c.year, c.month);
     const ok = c.shifts === sg.shifts && c.izin === sg.izin && r2(c.bayram || 0) === r2(sg.bayram);
     if (!ok && V().autoApply) setTimeout(() => autoSync(false), 0);
-    return `<button class="v-ban tap${ok ? ' ok' : ''}" onclick="${ok ? "A.tab('shift')" : `A.vApply(${c.year},${c.month})`}">${ic(ok ? 'check' : 'event')}<span><b>${ok ? 'Vardiya Çizelgesinden Aktarıldı' : 'Vardiya çizelgesinden aktar'}</b><em>${sg.shifts} vardiya · ${sg.izin} izin${sg.bayram ? ` · ${num(sg.bayram)} sa bayram` : ''}</em></span>${ok ? '' : `<i>Aktar</i>`}</button>`;
+    return `<button class="v-ban tap${ok ? ' ok' : ''}" onclick="${ok ? "A.tab('shift')" : `A.vApply(${c.year},${c.month})`}">${ic(ok ? 'check' : 'event')}<span><b>${ok ? 'Vardiya Çizelgesinden Aktarıldı' : V().autoApply ? 'Elle değiştirildi · çizelgede:' : 'Vardiya çizelgesinden aktar'}</b><em>${sg.shifts} vardiya · ${sg.izin} izin${sg.bayram ? ` · ${num(sg.bayram)} sa bayram` : ''}</em></span>${ok ? '' : `<i>Aktar</i>`}</button>`;
   }
 
   // Aylık vardiyayı resim olarak çiz (paylaşmak için)
@@ -2830,8 +2843,11 @@ function VARDIYA(X) {
       ui.imp = null; ui.ym = k;
       save();
       X.popAll();
-      snack(old ? (items.length ? `${items.length} gün güncellendi` : 'Değişiklik yok') : `${AYLAR[I.m - 1]} çizelgesi kaydedildi`, 'Hesaba aktar', () => act.vApply(I.y, I.m), 'check');
+      const sg = suggest(I.y, I.m), dc = X.draftOf(I.y, I.m), done = !!V().autoApply && !!dc && dc.shifts === sg.shifts && dc.izin === sg.izin && r2(dc.bayram || 0) === r2(sg.bayram);
+      const msg = old ? (items.length ? `${items.length} gün güncellendi` : 'Değişiklik yok') : `${AYLAR[I.m - 1]} çizelgesi kaydedildi`;
+      if (done) snack(`${msg} · maaş hesabına aktarıldı`, null, null, 'check'); else snack(msg, 'Hesaba aktar', () => act.vApply(I.y, I.m), 'check');
     },
+    vGoCalc(y, m) { const c = X.calc(); if (c.year !== y || c.month !== m) window.A.setMonth(y, m); window.A.tab('calc'); },
     async vApply(y, m) {
       const sg = suggest(y, m);
       const c = X.calc();
@@ -3151,5 +3167,5 @@ function VARDIYA(X) {
     window.__openShift = () => { try { X.goTab('shift'); } catch (e) {} };
   }
 
-  return { view, sub, calcBanner, boot, actions: act, sync, plan, summary, suggest, V, _t: { C, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
+  return { view, sub, calcBanner, boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
 }

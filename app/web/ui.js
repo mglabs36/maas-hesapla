@@ -557,6 +557,7 @@ function WEBAPP(core, BOOT, ROLES) {
   function refreshHero() {
     const T = totals(calc, st);
     if ($('h_tot')) $('h_tot').outerHTML = amtHtml(tl(T.final), 'h_tot');
+    const vb = ui.tab === 'calc' && VD ? document.querySelector('.v-ban') : null; if (vb) vb.outerHTML = VD.calcBanner(); // elle değişince “Aktarıldı” yazısı hemen yenilensin
     if ($('h_stats')) $('h_stats').innerHTML = heroStats(T);
     if ($('icra_amt')) $('icra_amt').textContent = T.k ? `−${tl(T.cut)} ₺` : '';
     if ($('h_mix')) $('h_mix').innerHTML = mixBar(T.r, T.cut, kesOf(calc, st));
@@ -1783,6 +1784,11 @@ function WEBAPP(core, BOOT, ROLES) {
         newCalcFor: (y, m) => ({ label: `${AYLAR[m - 1]} ${y}`, year: y, month: m, days: daysInMonth(y, m), shifts: 0, izin: 0, bayram: 0, ucretsiz: 0, ekfm: 0, ekList: [], kesSaat: 0, kesList: [], actual: null, fmManual: null, hasU: false }),
         push: (v, arg) => A.push(v, arg), popAll: () => { ui.stacks[ui.tab] = []; render('back'); }, rerender: () => rerenderKeep(), goTab: (t) => A.tab(t), shareText,
         // Çizelgeden gelen değerleri Hesapla ekranına yaz (kullanıcı sonra elle değiştirebilir; hesap motoru aynı)
+        // Ekrandaki ayı değiştirmeden başka bir ayın hesabıyla çalış (otomatik aktarma bütün çizelgeli aylar için)
+        withMonth(y, m, f) {
+          const keep = calc; openMonth(y, m);
+          try { return f(calc); } finally { if (calc !== keep) { db.drafts[mKey(y, m)] = calc; calc = keep; db.draft = keep; } }
+        },
         applyToCalc(y, m, v) {
           openMonth(y, m);
           calc.shifts = r2(clamp('shifts', Math.round(v.shifts || 0)));
@@ -1792,7 +1798,7 @@ function WEBAPP(core, BOOT, ROLES) {
           // çizelgeden gelen değerler hesapla birlikte saklanır; sonradan elle değiştirilip değiştirilmediği buradan anlaşılır
           calc.auto = v.want ? { shifts: calc.shifts, izin: calc.izin, bayram: calc.bayram, w: v.want } : null;
           saveDraft();
-          if (v.quiet) { render(); return; }
+          if (v.quiet) return;
           ui.tab = 'calc'; ui.stacks.calc = []; haptic(); render('fade');
           snack('Çizelgeden aktarıldı · değerleri buradan değiştirebilirsin', null, null, 'check');
         },
