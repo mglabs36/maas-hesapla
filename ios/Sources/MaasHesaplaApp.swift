@@ -26,6 +26,8 @@ struct AppWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Apple'ın Liquid Glass malzemesi sayfada da kullanılabilsin (-apple-visual-effect). App Store'da kullanılamayan bir ayar; bu uygulama mağazada değil.
+        if configuration.preferences.responds(to: NSSelectorFromString("_setUseSystemAppearance:")) { configuration.preferences.setValue(true, forKey: "useSystemAppearance") }
 
         // Sayfa, Android sürümündeki gibi window.Android üzerinden PDF / metin / yedek paylaşır.
         // iPhone'da aynı adları taşıyan küçük bir köprü kuruyoruz; hesap kodu değişmiyor.
@@ -68,6 +70,9 @@ struct AppWebView: UIViewRepresentable {
         """
         let script = WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         configuration.userContentController.addUserScript(script)
+        #if DEBUG // ekran görüntüsü denemeleri (.github/workflows/ekran.yml): örnek veri ortam değişkeninden
+        if let d = ProcessInfo.processInfo.environment["MG_ORNEK"] { configuration.userContentController.addUserScript(WKUserScript(source: d, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        #endif
         configuration.userContentController.add(context.coordinator, name: "native")
 
         let webView = WKWebView(frame: .zero, configuration: configuration)

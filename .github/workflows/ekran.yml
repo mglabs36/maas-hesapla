@@ -1,0 +1,25 @@
+name: Ekran görüntüsü
+
+# Uygulamayı iPhone benzetiminde uydurma verilerle açıp ekran görüntülerini "ekran" dalına koyar
+on:
+  push:
+    branches: [tasarim]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ekran:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bash tools/ekran.sh
+      - run: |
+          cd ekran && git init -q -b ekran && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ekran görüntüleri"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ekran

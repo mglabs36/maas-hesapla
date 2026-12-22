@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# iPhone benzetiminde uygulamayı uydurma verilerle açar, tools/ekran-adim.js'deki adımların görüntülerini alır
+set -euo pipefail
+XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); sudo xcode-select -s "$XC"; xcodebuild -version
+mkdir -p ios/Build ekran; node tools/make.js kaynak/Maas_Hesapla.js ios/Build/index.html --version=1.0.0
+which xcodegen >/dev/null || brew install xcodegen
+(cd ios && xcodegen generate && xcodebuild -project MaasHesapla.xcodeproj -scheme MaasHesapla -configuration Debug -sdk iphonesimulator -derivedDataPath build/Sim CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG SIRI_AI" build | tail -3)
+APP=ios/build/Sim/Build/Products/Debug-iphonesimulator/MaasHesapla.app
+cp ios/Build/index.html "$APP/"; mkdir -p "$APP/fonts"; cp app/src/main/assets/fonts/*.woff "$APP/fonts/"; cp app/src/main/assets/logo.png app/web/siri.js "$APP/"
+codesign -f -s - "$APP/PlugIns/VardiyaWidget.appex"; codesign -f -s - "$APP"
+D=$(xcrun simctl list devices available -j | node -e 'const j=JSON.parse(require("fs").readFileSync(0));const k=Object.keys(j.devices).filter(x=>/iOS-27/.test(x)).sort().pop();const l=j.devices[k];const d=l.find(x=>/iPhone.*Pro$/.test(x.name))||l.find(x=>/iPhone/.test(x.name));console.error(k,d.name);console.log(d.udid)')
+xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b >/dev/null
+xcrun simctl status_bar "$D" override --time 20:45 --batteryLevel 90 --cellularBars 4 || true
+xcrun simctl install "$D" "$APP"
+for A in $(node tools/ekran-adim.js); do
+  xcrun simctl ui "$D" appearance "$([[ $A == *acik ]] && echo light || echo dark)"
+  SIMCTL_CHILD_MG_ORNEK="$(node tools/ekran-adim.js "$A")" xcrun simctl launch --terminate-running-process "$D" com.mglabs.maashesapla.ios >/dev/null
+  sleep 7; xcrun simctl io "$D" screenshot "ekran/$A.png" >/dev/null 2>&1; echo "$A"
+done

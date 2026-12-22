@@ -224,6 +224,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= TEMA =================
   // Görünümler (ekran düzeni) ve renk temaları: yalnızca görünüşü değiştirir, hesaba dokunmaz
   const LAYOUTS = [
+    { v: 'likit', t: 'Liquid Glass', d: 'iPhone’un cam arayüzü; sade ve net' },
     { v: 'kartlar', t: 'Kartlar', d: 'Renkli özet kart, kompakt sayaç kartları' },
     { v: 'liste', t: 'Liste', d: 'Sade, düzenli satırlar; ayarlar gibi' },
     { v: 'kadran', t: 'Kadran', d: 'Halka grafik ve yuvarlak sayaçlar' },
@@ -611,6 +612,7 @@ function WEBAPP(core, BOOT, ROLES) {
     if ($('h_tot')) $('h_tot').outerHTML = amtHtml(tl(T.final), 'h_tot');
     const vb = document.querySelector('#main .vban'); if (vb && VD) vb.innerHTML = VD.calcBanner(); // elle değişince “çizelgeye dön” hemen çıksın
     if ($('h_stats')) $('h_stats').innerHTML = heroStats(T);
+    if ($('h_lk')) $('h_lk').innerHTML = lkHero(T);
     if ($('icra_amt')) $('icra_amt').textContent = T.k ? `−${tl(T.cut)} ₺` : '';
     if ($('h_mix')) $('h_mix').innerHTML = mixBar(T.r, T.cut, kesOf(calc, cst()));
     if ($('h_live')) $('h_live').innerHTML = liveFor(T);
@@ -767,7 +769,30 @@ function WEBAPP(core, BOOT, ROLES) {
       + secH('Rapor') + reportBtns();
   }
 
+  // ===== LIQUID GLASS =====
+  // İçerik düz ve sakin; cam yalnız üstte yüzen parçalarda (alt menü, düğmeler, ay seçici, pencereler)
+  function lkHero(T) {
+    const r = T.r, rule = r.rule || ruleFor(cst(), calc.days), pct = Math.min(100, Math.max(0, (r.counted / (rule.limit || 1)) * 100));
+    const parts = mixParts(r, T.cut, kesOf(calc, cst())), sum = parts.reduce((a, x) => a + x[2], 0) || 1, sa = { fm: r.totalFmHours, bay: calc.bayram };
+    return `<span class="lk-cap">${capOf(T)}</span><div class="lk-amt">${amtHtml(tl(T.final), 'h_tot')}</div>`
+      + `<div class="lk-bar">${parts.map(([c, , v]) => (v > 0 ? `<i class="${c}" style="flex:${(v / sum).toFixed(4)}"></i>` : '')).join('')}</div>`
+      + `<div class="lk-rows">${parts.filter((x) => x[2] > 0).map(([c, l, v]) => `<div><i class="${c}"></i><span>${esc({ base: 'Sabit maaş', fm: 'Fazla mesai', bay: 'Bayram mesaisi', cut: 'İcra kesintisi' }[c] || l)}${sa[c] ? `<em>${num(sa[c])} saat</em>` : ''}</span><b class="${c === 'cut' || c === 'kes' ? 'neg' : ''}">${c === 'cut' || c === 'kes' ? '−' : ''}${tl(v)} ₺</b></div>`).join('')}</div>`
+      + `<div class="lk-hrs"><div><span>Sayılan saat</span><b>${num(r.counted)} <em>/ ${num(rule.limit)}</em></b></div><div class="lk-p"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+  }
+  const lkMonth = (label, prev, pick, next) => `<div class="lk-per glass"><button class="tap" aria-label="Önceki ay" onclick="${prev}">${ic('chevL')}</button><button class="lk-m tap" onclick="${pick}"><b>${esc(label)}</b>${ic('expand')}</button><button class="tap" aria-label="Sonraki ay" onclick="${next}">${ic('chevR')}</button></div>`;
+  function calcLikit() {
+    const T = totals(calc, cst());
+    return calcTop(firstName())
+      + lkMonth(calc.label, 'A.shiftMonth(-1)', 'A.pickMonth()', 'A.shiftMonth(1)')
+      + `<div class="lk-note">${ratesNote()}${VD ? `<div class="vban">${pvw ? '' : VD.calcBanner()}</div>` : ''}</div>`
+      + `<section class="lk-hero" id="h_lk">${lkHero(T)}</section>`
+      + secH('Çalışma bilgileri') + card(stepRow('shifts'), stepRow('izin'), stepRow('bayram'))
+      + extrasHtml(T)
+      + secH('Rapor') + reportBtns();
+  }
+
   function calcFor(L) {
+    if (L === 'likit') return calcLikit();
     if (L === 'liste') return calcListe();
     if (L === 'kadran') return calcKadran();
     if (L === 'bento') return calcBento();
@@ -1832,7 +1857,7 @@ function WEBAPP(core, BOOT, ROLES) {
     async resetSettings() {
       if (!(await confirmS('Varsayılanlara dönülsün mü?', 'Ücretler, kurallar ve ayarlar sıfırlanır. Profilin ve kayıtlı hesapların silinmez.', 'Sıfırla', true, 'reset'))) return;
       const before = ratesNow();
-      db.settings = { profile: st.profile, theme: st.theme, palette: st.palette, customColor: st.customColor, layout: st.layout, lookPicked: st.lookPicked, onboarded: st.onboarded, icra: st.icra, rateLog: st.rateLog, backupRem: st.backupRem }; st = getSettings();
+      db.settings = { profile: st.profile, theme: st.theme, palette: st.palette, customColor: st.customColor, layout: st.layout, likit: st.likit, lookPicked: st.lookPicked, onboarded: st.onboarded, icra: st.icra, rateLog: st.rateLog, backupRem: st.backupRem }; st = getSettings();
       logRates(before, ratesNow(), 'Varsayılanlara dönüldü', null, null); saveSettings(); applyTheme(); render('fade');
       snack('Varsayılan ayarlara dönüldü');
     },
@@ -1929,6 +1954,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= BAŞLAT =================
   document.body.insertAdjacentHTML('beforeend', `<nav class="navbar">${TABS.map(([k, t, i]) => `<button class="nav-i tap" data-tab="${k}" onclick="A.tab('${k}')"><span class="ind">${ic(i)}</span><span class="lab">${t}</span></button>`).join('')}</nav>`);
   applyTheme();
+  if (!st.likit && CAPS.cam) { st.likit = 1; st.layout = 'likit'; st.lookPicked = true; saveSettings(); applyTheme(); }
   if (!st.onboarded && !db.history.length) { render(); showOnboarding(false); }
   else {
     if (!st.profile.set) { ui.tab = 'set'; setTimeout(() => snack('Önce adını ve maaşını ayarla', null, null, 'info'), 500); }
