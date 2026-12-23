@@ -1144,89 +1144,67 @@ html.android:is([data-layout=cam]) body{background-attachment:scroll}
 .v-two .ic{flex:none}
 .row-t .s-st{font-size:14.5px;line-height:20px;color:var(--text)}.row-t .s-st b{display:inline;font-weight:700;font-size:inherit}
 
-/* ================= LIQUID GLASS (likit) =================
-   Cam yalnız içeriğin üstünde yüzen katmandadır. iPhone'da Apple'ın kendi cam malzemesi (-apple-visual-effect) kullanılır, yoksa bulanık cam. */
-:is(html[data-layout=likit],.pv-likit){--r:26px;--nav-h:64px;--nav-gap:12px;--glassBg:rgba(255,255,255,.62);--glassEdge:inset 0 0 0 .5px rgba(255,255,255,.7),0 0 0 .5px rgba(0,0,0,.05),0 8px 28px rgba(20,30,50,.12);--shadow:none;--shadowLg:none;--sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;--sfd:-apple-system,BlinkMacSystemFont,"SF Pro Display","InterDisplay","Inter",sans-serif}
-html[data-layout=likit]:not(.dark),html:not(.dark) .pv-likit{--card:#fff;--card2:color-mix(in srgb,var(--bg) 82%,#fff);--line:rgba(60,60,67,.13)}
-html.dark[data-layout=likit],html.dark .pv-likit{--glassBg:rgba(46,50,60,.55);--glassEdge:inset 0 0 0 .5px rgba(255,255,255,.16),0 10px 30px rgba(0,0,0,.35);--line:rgba(255,255,255,.085)}
-html[data-layout=likit],html[data-layout=likit] body{font-family:var(--sf)}
-html[data-layout=likit] body{background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(--brand) 20%,transparent),transparent 75%) no-repeat,var(--bg);background-attachment:fixed}
-:is(html[data-layout=likit],.pv-likit) .hero-amt,:is(html[data-layout=likit],.pv-likit) .v-hero .v-big,:is(html[data-layout=likit],.pv-likit) .hc-a,:is(html[data-layout=likit],.pv-likit) .lk-amt{font-family:var(--sfd)}
-/* cam malzemesi */
-html[data-layout=likit] .navbar,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:var(--glassBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--glassEdge)}
-@supports (-apple-visual-effect:-apple-system-glass-material){html[data-layout=likit] .navbar,html[data-layout=likit] .sheet,html[data-layout=likit] .menu,html[data-layout=likit] #snack{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}}
-/* üst düğmeler: sistem camı yapışkan başlıkta yerinden kayıyor (WebKit), arkasında bulanacak içerik de yok; aynı görünüm düz stille */
-:is(html[data-layout=likit],.pv-likit) .ibtn.soft{background:var(--glassBg);box-shadow:var(--glassEdge);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* ================= SADE GÖRÜNÜMÜ ================= */
+:is(html[data-layout=sade],.pv-sade){--r:26px;--shadow:none;--sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;--sfd:-apple-system,BlinkMacSystemFont,"SF Pro Display","InterDisplay","Inter",sans-serif}
+html[data-layout=sade]:not(.dark),html:not(.dark) .pv-sade{--card:#fff;--card2:color-mix(in srgb,var(--bg) 82%,#fff);--line:rgba(60,60,67,.13)}
+html.dark[data-layout=sade],html.dark .pv-sade{--line:rgba(255,255,255,.085)}
+html[data-layout=sade],html[data-layout=sade] body{font-family:var(--sf)}
+html[data-layout=sade] body{background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(--brand) 20%,transparent),transparent 75%) no-repeat,var(--bg);background-attachment:fixed}
+:is(html[data-layout=sade],.pv-sade) .hero-amt,:is(html[data-layout=sade],.pv-sade) .v-hero .v-big,:is(html[data-layout=sade],.pv-sade) .hc-a,:is(html[data-layout=sade],.pv-sade) .lk-amt{font-family:var(--sfd)}
 /* üst başlık */
-:is(html[data-layout=likit],.pv-likit) .top{background:transparent;min-height:76px}
-:is(html[data-layout=likit],.pv-likit) .top-t h1{font-family:var(--sfd);font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.4px}
-:is(html[data-layout=likit],.pv-likit) .top-t span{font-size:14px;color:var(--text2)}
-:is(html[data-layout=likit],.pv-likit) .top.scrolled{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
-:is(html[data-layout=likit],.pv-likit) .top.scrolled{background:linear-gradient(var(--bg) 70%,color-mix(in srgb,var(--bg) 0%,transparent))}
-:is(html[data-layout=likit],.pv-likit) .top.scrolled .top-t h1{font-size:20px;line-height:26px}
-:is(html[data-layout=likit],.pv-likit) .top.scrolled .top-t span{display:none}
-:is(html[data-layout=likit],.pv-likit) .ibtn{border-radius:50%;width:44px;height:44px}
+:is(html[data-layout=sade],.pv-sade) .top{background:transparent;min-height:76px}
+:is(html[data-layout=sade],.pv-sade) .top-t h1{font-family:var(--sfd);font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.4px}
+:is(html[data-layout=sade],.pv-sade) .top-t span{font-size:14px;color:var(--text2)}
+:is(html[data-layout=sade],.pv-sade) .top.scrolled{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+:is(html[data-layout=sade],.pv-sade) .top.scrolled{background:linear-gradient(var(--bg) 70%,color-mix(in srgb,var(--bg) 0%,transparent))}
+:is(html[data-layout=sade],.pv-sade) .top.scrolled .top-t h1{font-size:20px;line-height:26px}
+:is(html[data-layout=sade],.pv-sade) .top.scrolled .top-t span{display:none}
+:is(html[data-layout=sade],.pv-sade) .ibtn{border-radius:50%;width:44px;height:44px}
 /* içerik kartları: düz, çizgisiz */
-:is(html[data-layout=likit],.pv-likit) :is(.card,.fold,.lookbtn,.qa-b,.mini,.period,.gtile){background:var(--card);border-radius:var(--r);box-shadow:none}
-:is(html[data-layout=likit],.pv-likit) .sec-h{text-transform:none;letter-spacing:-.2px;font-size:17px;line-height:22px;font-weight:600;color:var(--text);padding:28px 20px 10px}
-:is(html[data-layout=likit],.pv-likit) .sec-h em{font-size:14px;font-weight:500;color:var(--text2)}
-:is(html[data-layout=likit],.pv-likit) .row{min-height:56px;padding:10px 16px}
-:is(html[data-layout=likit],.pv-likit) .row-t b,:is(html[data-layout=likit],.pv-likit) .fold-t b{font-size:16px;line-height:21px;font-weight:400;letter-spacing:-.2px}
-:is(html[data-layout=likit],.pv-likit) .row-t span,:is(html[data-layout=likit],.pv-likit) .fold-t span{font-size:13px}
-:is(html[data-layout=likit],.pv-likit) .card>*+*,:is(html[data-layout=likit],.pv-likit) .fold-b>*+*{box-shadow:none;background-image:linear-gradient(var(--line),var(--line));background-size:calc(100% - 54px) .5px;background-position:100% 0;background-repeat:no-repeat}
-:is(html[data-layout=likit],.pv-likit) .v-calcard>*+*,:is(html[data-layout=likit],.pv-likit) .card>.v-team{background-image:none}
-:is(html[data-layout=likit],.pv-likit) .val,:is(html[data-layout=likit],.pv-likit) .fold-v{font-size:16px;font-weight:400;color:var(--text2)}
-:is(html[data-layout=likit],.pv-likit) .fold-h{min-height:56px}
-:is(html[data-layout=likit],.pv-likit) .chev .ic,:is(html[data-layout=likit],.pv-likit) .fold-ch .ic{width:18px;height:18px;opacity:.7}
+:is(html[data-layout=sade],.pv-sade) :is(.card,.fold,.lookbtn,.qa-b,.mini,.period,.gtile){background:var(--card);border-radius:var(--r);box-shadow:none}
+:is(html[data-layout=sade],.pv-sade) .sec-h{text-transform:none;letter-spacing:-.2px;font-size:17px;line-height:22px;font-weight:600;color:var(--text);padding:28px 20px 10px}
+:is(html[data-layout=sade],.pv-sade) .sec-h em{font-size:14px;font-weight:500;color:var(--text2)}
+:is(html[data-layout=sade],.pv-sade) .row{min-height:56px;padding:10px 16px}
+:is(html[data-layout=sade],.pv-sade) .row-t b,:is(html[data-layout=sade],.pv-sade) .fold-t b{font-size:16px;line-height:21px;font-weight:400;letter-spacing:-.2px}
+:is(html[data-layout=sade],.pv-sade) .row-t span,:is(html[data-layout=sade],.pv-sade) .fold-t span{font-size:13px}
+:is(html[data-layout=sade],.pv-sade) .card>*+*,:is(html[data-layout=sade],.pv-sade) .fold-b>*+*{box-shadow:none;background-image:linear-gradient(var(--line),var(--line));background-size:calc(100% - 54px) .5px;background-position:100% 0;background-repeat:no-repeat}
+:is(html[data-layout=sade],.pv-sade) .v-calcard>*+*,:is(html[data-layout=sade],.pv-sade) .card>.v-team{background-image:none}
+:is(html[data-layout=sade],.pv-sade) .val,:is(html[data-layout=sade],.pv-sade) .fold-v{font-size:16px;font-weight:400;color:var(--text2)}
+:is(html[data-layout=sade],.pv-sade) .fold-h{min-height:56px}
+:is(html[data-layout=sade],.pv-sade) .chev .ic,:is(html[data-layout=sade],.pv-sade) .fold-ch .ic{width:18px;height:18px;opacity:.7}
 /* simgeler: kutusuz, tek renk */
-:is(html[data-layout=likit],.pv-likit) :is(.card .row,.fold,.fold-h,.lookbtn) .tile:not(.hi):not(.dash){width:26px;height:26px;border-radius:0;background:none;color:var(--brand)}
-:is(html[data-layout=likit],.pv-likit) :is(.card .row,.fold,.fold-h) .tile.red:not(.dash){color:var(--neg)}
-:is(html[data-layout=likit],.pv-likit) :is(.row,.fold-h) .tile .ic{width:23px;height:23px}
-:is(html[data-layout=likit],.pv-likit) .tile.dash{width:26px;height:26px;border-radius:50%;box-shadow:none;background:var(--brand);color:var(--onBrand)}:is(html[data-layout=likit],.pv-likit) .tile.dash.red{background:var(--neg);color:#fff}:is(html[data-layout=likit],.pv-likit) .tile.dash .ic{width:18px;height:18px}
-:is(html[data-layout=likit],.pv-likit) .tile.hi{border-radius:50%;width:44px;height:44px}
-:is(html[data-layout=likit],.pv-likit) .qa-b .tile,:is(html[data-layout=likit],.pv-likit) .mini .tile{width:28px;height:28px;border-radius:0;background:none;color:var(--brand);margin:0}
-:is(html[data-layout=likit],.pv-likit) .qa-b .tile .ic,:is(html[data-layout=likit],.pv-likit) .mini .tile .ic{width:24px;height:24px}
-:is(html[data-layout=likit],.pv-likit) .qa-b{font-weight:500;font-size:14px;gap:10px}
-:is(html[data-layout=likit],.pv-likit) .mini span{font-weight:400;margin-top:6px}:is(html[data-layout=likit],.pv-likit) .mini b{font-weight:600}
+:is(html[data-layout=sade],.pv-sade) :is(.card .row,.fold,.fold-h,.lookbtn) .tile:not(.hi):not(.dash){width:26px;height:26px;border-radius:0;background:none;color:var(--brand)}
+:is(html[data-layout=sade],.pv-sade) :is(.card .row,.fold,.fold-h) .tile.red:not(.dash){color:var(--neg)}
+:is(html[data-layout=sade],.pv-sade) :is(.row,.fold-h) .tile .ic{width:23px;height:23px}
+:is(html[data-layout=sade],.pv-sade) .tile.dash{width:26px;height:26px;border-radius:50%;box-shadow:none;background:var(--brand);color:var(--onBrand)}:is(html[data-layout=sade],.pv-sade) .tile.dash.red{background:var(--neg);color:#fff}:is(html[data-layout=sade],.pv-sade) .tile.dash .ic{width:18px;height:18px}
+:is(html[data-layout=sade],.pv-sade) .tile.hi{border-radius:50%;width:44px;height:44px}
+:is(html[data-layout=sade],.pv-sade) .qa-b .tile,:is(html[data-layout=sade],.pv-sade) .mini .tile{width:28px;height:28px;border-radius:0;background:none;color:var(--brand);margin:0}
+:is(html[data-layout=sade],.pv-sade) .qa-b .tile .ic,:is(html[data-layout=sade],.pv-sade) .mini .tile .ic{width:24px;height:24px}
+:is(html[data-layout=sade],.pv-sade) .qa-b{font-weight:500;font-size:14px;gap:10px}
+:is(html[data-layout=sade],.pv-sade) .mini span{font-weight:400;margin-top:6px}:is(html[data-layout=sade],.pv-sade) .mini b{font-weight:600}
 /* düğmeler: kapsül */
-:is(html[data-layout=likit],.pv-likit) .btn{border-radius:999px;font-weight:600;box-shadow:none}
-:is(html[data-layout=likit],.pv-likit) .btn.ghost{background:color-mix(in srgb,var(--text) 8%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .opt{border-radius:18px;font-weight:500;background:color-mix(in srgb,var(--text) 6%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .opt.on{background:color-mix(in srgb,var(--brand) 18%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .inp{border-radius:18px;box-shadow:none;background:color-mix(in srgb,var(--text) 6%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .stepper{border-radius:999px;padding:3px;background:color-mix(in srgb,var(--text) 6%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .st-b,html.dark:is([data-layout=likit]) .st-b{background:transparent;box-shadow:none;border-radius:50%;color:var(--brand)}
-:is(html[data-layout=likit],.pv-likit) .st-v input{font-size:17px;font-weight:600}
-:is(html[data-layout=likit],.pv-likit) .st-v em{text-transform:none;letter-spacing:0;font-weight:400;font-size:11px}
-:is(html[data-layout=likit],.pv-likit) .seg2{border-radius:999px;padding:3px;box-shadow:none;background:color-mix(in srgb,var(--text) 7%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .seg2 button{border-radius:999px;height:36px;font-weight:500}
-:is(html[data-layout=likit],.pv-likit) .seg2 button.on{color:var(--text);font-weight:600}
-:is(html[data-layout=likit],.pv-likit) .v-sw{width:64px;height:28px}:is(html[data-layout=likit],.pv-likit) .v-sw i::after{left:2px;top:2px;width:38px;height:24px;border-radius:999px}:is(html[data-layout=likit],.pv-likit) .v-sw input:checked+i::after{transform:translateX(22px)}:is(html[data-layout=likit],.pv-likit) .v-sw input:checked+i{background:#34c759}
-/* alt menü */
-html[data-layout=likit] .navbar{left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 40px),420px);padding:4px;border-radius:999px;bottom:max(var(--nav-gap),calc(var(--sab) - 8px))}
-html[data-layout=likit] .nav-i{border-radius:999px;gap:1px;font-size:10.5px;font-weight:600;color:var(--text)}
-html[data-layout=likit] .nav-i .ind,html[data-layout=likit] .nav-i.on .ind{background:none;height:26px}
-html[data-layout=likit] .nav-i .ic{width:25px;height:25px}
-html[data-layout=likit] .nav-i.on{color:var(--brand);background:color-mix(in srgb,var(--text) 9%,transparent)}
-/* pencereler */
-html[data-layout=likit] .scrim{padding:0 8px max(8px,calc(var(--sab) - 14px))}
-html[data-layout=likit] .scrim.show{background:rgba(0,0,0,.28)}
-html[data-layout=likit] .sheet{border-radius:36px;padding:8px 20px 20px;transform:translateY(110%);max-height:calc(94vh - var(--sat,50px))}
-html[data-layout=likit] .scrim.show .sheet{transform:none}
-html[data-layout=likit]:not(.dark) .sheet{--glassBg:rgba(250,250,252,.86)}html.dark[data-layout=likit] .sheet{--glassBg:rgba(34,37,44,.84)}
-html[data-layout=likit] .sheet h2{font-size:22px;font-family:var(--sfd)}
-html[data-layout=likit] .grab{background-color:color-mix(in srgb,var(--text) 22%,transparent)}
-html[data-layout=likit] .sh-ic .tile{border-radius:50%}
-html[data-layout=likit] .menu{border-radius:28px;padding:8px}html[data-layout=likit] .mi{border-radius:20px;font-size:16px;font-weight:400}
-html[data-layout=likit] #snack,html.dark[data-layout=likit] #snack{border-radius:999px;color:var(--text);padding-left:20px}
-html[data-layout=likit] #snack .ic,html[data-layout=likit] #snack button{color:var(--brand)}
+:is(html[data-layout=sade],.pv-sade) .btn{border-radius:999px;font-weight:600;box-shadow:none}
+:is(html[data-layout=sade],.pv-sade) .btn.ghost{background:color-mix(in srgb,var(--text) 8%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .opt{border-radius:18px;font-weight:500;background:color-mix(in srgb,var(--text) 6%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .opt.on{background:color-mix(in srgb,var(--brand) 18%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .inp{border-radius:18px;box-shadow:none;background:color-mix(in srgb,var(--text) 6%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .stepper{border-radius:999px;padding:3px;background:color-mix(in srgb,var(--text) 6%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .st-b,html.dark:is([data-layout=sade]) .st-b{background:transparent;box-shadow:none;border-radius:50%;color:var(--brand)}
+:is(html[data-layout=sade],.pv-sade) .st-v input{font-size:17px;font-weight:600}
+:is(html[data-layout=sade],.pv-sade) .st-v em{text-transform:none;letter-spacing:0;font-weight:400;font-size:11px}
+:is(html[data-layout=sade],.pv-sade) .seg2{border-radius:999px;padding:3px;box-shadow:none;background:color-mix(in srgb,var(--text) 7%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .seg2 button{border-radius:999px;height:36px;font-weight:500}
+:is(html[data-layout=sade],.pv-sade) .seg2 button.on{color:var(--text);font-weight:600}
+:is(html[data-layout=sade],.pv-sade) .v-sw{width:64px;height:28px}:is(html[data-layout=sade],.pv-sade) .v-sw i::after{left:2px;top:2px;width:38px;height:24px;border-radius:999px}:is(html[data-layout=sade],.pv-sade) .v-sw input:checked+i::after{transform:translateX(22px)}:is(html[data-layout=sade],.pv-sade) .v-sw input:checked+i{background:#34c759}
+html[data-layout=sade] .sheet h2{font-size:22px;font-family:var(--sfd)}
+html[data-layout=sade] .sh-ic .tile{border-radius:50%}
 /* ay seçici */
 .lk-per{background:var(--card);display:flex;align-items:center;margin:2px 16px 14px;height:48px;padding:0 4px;border-radius:999px}
 .lk-per>button{width:44px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--text)}
 .lk-per .lk-m{flex:1;gap:4px;width:auto}.lk-m b{font-size:17px;font-weight:600;letter-spacing:-.2px}.lk-m .ic{width:18px;height:18px;color:var(--text2)}
 .lk-note{margin:0 16px}.lk-note>:first-child:not(:empty){margin-top:0}.lk-note>:not(:empty){margin-bottom:12px}
-:is(html[data-layout=likit],.pv-likit) .v-mbar{margin:18px 16px 12px;padding:4px;border-radius:999px;height:48px}:is(html[data-layout=likit],.pv-likit) .v-mbar .ibtn{width:44px;height:40px;background:none;box-shadow:none}
-:is(html[data-layout=likit],.pv-likit) .v-mlab b{font-size:17px;font-weight:600}
+:is(html[data-layout=sade],.pv-sade) .v-mbar{margin:18px 16px 12px;padding:4px;border-radius:999px;height:48px}:is(html[data-layout=sade],.pv-sade) .v-mbar .ibtn{width:44px;height:40px;background:none;box-shadow:none}
+:is(html[data-layout=sade],.pv-sade) .v-mlab b{font-size:17px;font-weight:600}
 /* maaş özeti */
 .lk-hero{margin:0 16px;padding:20px 20px 18px;border-radius:30px;background:var(--card)}
 .lk-cap{display:block;font-size:15px;color:var(--text2)}
@@ -1239,20 +1217,47 @@ html[data-layout=likit] #snack .ic,html[data-layout=likit] #snack button{color:v
 .lk-hrs{padding-top:13px}.lk-hrs>div:first-child{display:flex;justify-content:space-between;font-size:15px}.lk-hrs span{color:var(--text2)}.lk-hrs b{font-weight:600;font-variant-numeric:tabular-nums}.lk-hrs em{font-style:normal;font-weight:400;color:var(--text2)}
 .lk-p{height:6px;margin-top:9px;border-radius:999px;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden}.lk-p i{display:block;height:100%;border-radius:999px;background:var(--brand)}
 /* vardiya, geçmiş, profil: renkli geçişler yerine düz kart */
-:is(html[data-layout=likit],.pv-likit) :is(.hero,.profile),html.dark:is([data-layout=likit]) :is(.hero,.profile),html.dark:is([data-layout=likit]) .hero.gold,:is(html[data-layout=likit],.pv-likit) .hero.gold{color:var(--text);background:var(--card);box-shadow:none;border-radius:30px}
-:is(html[data-layout=likit],.pv-likit) .hero::before,:is(html[data-layout=likit],.pv-likit) .hero::after{display:none}
-:is(html[data-layout=likit],.pv-likit) .hero .pill{background:none;padding:0;height:24px;color:var(--brand);font-size:15px}:is(html[data-layout=likit],.pv-likit) .hero .badge{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text2)}
-:is(html[data-layout=likit],.pv-likit) .hero :is(.hero-cap,.v-sub){opacity:1;color:var(--text2)}:is(html[data-layout=likit],.pv-likit) .hero .v-big{margin-top:8px;font-size:30px;line-height:36px}
-:is(html[data-layout=likit],.pv-likit) .hero :is(.hero-stats,.v-week){background:none;padding:12px 0 0;border-radius:0;box-shadow:inset 0 .5px 0 var(--line)}:is(html[data-layout=likit],.pv-likit) .hero .hero-stats>div+div{border-left-color:var(--line)}
-:is(html[data-layout=likit],.pv-likit) .hero .v-week :is(span,em){opacity:1}:is(html[data-layout=likit],.pv-likit) .hero .v-week>div>span:first-child,:is(html[data-layout=likit],.pv-likit) .hero .v-week em{color:var(--text2)}
-:is(html[data-layout=likit],.pv-likit) .v-week .v-code{border-radius:10px;height:30px}:is(html[data-layout=likit],.pv-likit) .v-week .v-code.k-off{background:var(--kb);color:var(--kf)}
-:is(html[data-layout=likit],.pv-likit) .mix{background:none}:is(html[data-layout=likit],.pv-likit) .mix i.base,:is(html[data-layout=likit],.pv-likit) .mix-l i.base{background:var(--brand)}:is(html[data-layout=likit],.pv-likit) .mix i.fm,:is(html[data-layout=likit],.pv-likit) .mix-l i.fm{background:var(--fmc)}
-:is(html[data-layout=likit],.pv-likit) .avatar{border-radius:50%;background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}:is(html[data-layout=likit],.pv-likit) .pf-role{background:color-mix(in srgb,var(--text) 6%,transparent);border-radius:999px;font-weight:500}
-:is(html[data-layout=likit],.pv-likit) .hc{background:var(--card);box-shadow:none;border-radius:var(--r)}:is(html[data-layout=likit],.pv-likit) .hcard{border-radius:var(--r)}:is(html[data-layout=likit],.pv-likit) .hc-m{text-transform:none;letter-spacing:0;font-size:15px;font-weight:600}
-:is(html[data-layout=likit],.pv-likit) .v-day{border-radius:14px}:is(html[data-layout=likit],.pv-likit) .v-team span{background:color-mix(in srgb,var(--text) 6%,transparent)}
-:is(html[data-layout=likit],.pv-likit) .v-two button{border-radius:22px;box-shadow:none}
-:is(html[data-layout=likit],.pv-likit) .v-qa .qa-b{border-radius:22px}
-html[data-layout=likit] .sbar{background:none;transition:background-color .2s}
-html[data-layout=likit]:has(.top.scrolled) .sbar{background:var(--bg)}
-:is(html[data-layout=likit],.pv-likit) .row.step .row-t span{display:none}
-:is(html[data-layout=likit],.pv-likit) .v-mbar{background:var(--card)}
+:is(html[data-layout=sade],.pv-sade) :is(.hero,.profile),html.dark:is([data-layout=sade]) :is(.hero,.profile),html.dark:is([data-layout=sade]) .hero.gold,:is(html[data-layout=sade],.pv-sade) .hero.gold{color:var(--text);background:var(--card);box-shadow:none;border-radius:30px}
+:is(html[data-layout=sade],.pv-sade) .hero::before,:is(html[data-layout=sade],.pv-sade) .hero::after{display:none}
+:is(html[data-layout=sade],.pv-sade) .hero .pill{background:none;padding:0;height:24px;color:var(--brand);font-size:15px}:is(html[data-layout=sade],.pv-sade) .hero .badge{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text2)}
+:is(html[data-layout=sade],.pv-sade) .hero :is(.hero-cap,.v-sub){opacity:1;color:var(--text2)}:is(html[data-layout=sade],.pv-sade) .hero .v-big{margin-top:8px;font-size:30px;line-height:36px}
+:is(html[data-layout=sade],.pv-sade) .hero :is(.hero-stats,.v-week){background:none;padding:12px 0 0;border-radius:0;box-shadow:inset 0 .5px 0 var(--line)}:is(html[data-layout=sade],.pv-sade) .hero .hero-stats>div+div{border-left-color:var(--line)}
+:is(html[data-layout=sade],.pv-sade) .hero .v-week :is(span,em){opacity:1}:is(html[data-layout=sade],.pv-sade) .hero .v-week>div>span:first-child,:is(html[data-layout=sade],.pv-sade) .hero .v-week em{color:var(--text2)}
+:is(html[data-layout=sade],.pv-sade) .v-week .v-code{border-radius:10px;height:30px}:is(html[data-layout=sade],.pv-sade) .v-week .v-code.k-off{background:var(--kb);color:var(--kf)}
+:is(html[data-layout=sade],.pv-sade) .mix{background:none}:is(html[data-layout=sade],.pv-sade) .mix i.base,:is(html[data-layout=sade],.pv-sade) .mix-l i.base{background:var(--brand)}:is(html[data-layout=sade],.pv-sade) .mix i.fm,:is(html[data-layout=sade],.pv-sade) .mix-l i.fm{background:var(--fmc)}
+:is(html[data-layout=sade],.pv-sade) .avatar{border-radius:50%;background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}:is(html[data-layout=sade],.pv-sade) .pf-role{background:color-mix(in srgb,var(--text) 6%,transparent);border-radius:999px;font-weight:500}
+:is(html[data-layout=sade],.pv-sade) .hc{background:var(--card);box-shadow:none;border-radius:var(--r)}:is(html[data-layout=sade],.pv-sade) .hcard{border-radius:var(--r)}:is(html[data-layout=sade],.pv-sade) .hc-m{text-transform:none;letter-spacing:0;font-size:15px;font-weight:600}
+:is(html[data-layout=sade],.pv-sade) .v-day{border-radius:14px}:is(html[data-layout=sade],.pv-sade) .v-team span{background:color-mix(in srgb,var(--text) 6%,transparent)}
+:is(html[data-layout=sade],.pv-sade) .v-two button{border-radius:22px;box-shadow:none}
+:is(html[data-layout=sade],.pv-sade) .v-qa .qa-b{border-radius:22px}
+html[data-layout=sade] .sbar{background:none;transition:background-color .2s}
+html[data-layout=sade]:has(.top.scrolled) .sbar{background:var(--bg)}
+:is(html[data-layout=sade],.pv-sade) .row.step .row-t span{display:none}
+:is(html[data-layout=sade],.pv-sade) .v-mbar{background:var(--card)}
+/* ================= LIQUID GLASS (ayar, bütün görünümlerde) =================
+   Cam yalnız içeriğin üstünde yüzen katmandadır. iPhone'da Apple'ın kendi cam malzemesi (-apple-visual-effect) kullanılır, yoksa bulanık cam. */
+html[data-glass]{--nav-h:64px;--nav-gap:12px;--glassBg:rgba(255,255,255,.62);--glassEdge:inset 0 0 0 .5px rgba(255,255,255,.7),0 0 0 .5px rgba(0,0,0,.05),0 8px 28px rgba(20,30,50,.12);}
+html.dark[data-glass]{--glassBg:rgba(46,50,60,.55);--glassEdge:inset 0 0 0 .5px rgba(255,255,255,.16),0 10px 30px rgba(0,0,0,.35);}
+html[data-glass] .fab{bottom:calc(var(--nav-h) + var(--nav-gap) + 14px + var(--sab))}
+html[data-glass] #snack{bottom:calc(var(--nav-h) + var(--nav-gap) + 12px + var(--sab))}
+/* cam malzemesi */
+html[data-glass] .navbar,html[data-glass] .sheet,html[data-glass] .menu,html[data-glass] #snack{background:var(--glassBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--glassEdge)}
+@supports (-apple-visual-effect:-apple-system-glass-material){html[data-glass] .navbar,html[data-glass] .sheet,html[data-glass] .menu,html[data-glass] #snack{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}}
+/* üst düğmeler: sistem camı yapışkan başlıkta yerinden kayıyor (WebKit), arkasında bulanacak içerik de yok; aynı görünüm düz stille */
+html[data-glass] .ibtn.soft{background:var(--glassBg);box-shadow:var(--glassEdge);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* alt menü */
+html[data-glass] .navbar{height:var(--nav-h);left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 40px),420px);padding:4px;border-radius:999px;bottom:max(var(--nav-gap),calc(var(--sab) - 8px))}
+html[data-glass] .nav-i{border-radius:999px;gap:1px;font-size:10.5px;font-weight:600;color:var(--text)}
+html[data-glass] .nav-i .ind,html[data-glass] .nav-i.on .ind{background:none;height:26px}
+html[data-glass] .nav-i .ic{width:25px;height:25px}
+html[data-glass] .nav-i.on{color:var(--brand);background:color-mix(in srgb,var(--text) 9%,transparent)}
+/* pencereler */
+html[data-glass] .scrim{padding:0 8px max(8px,calc(var(--sab) - 14px))}
+html[data-glass] .scrim.show{background:rgba(0,0,0,.28)}
+html[data-glass] .sheet{border-radius:36px;padding:8px 20px 20px;transform:translateY(110%);max-height:calc(94vh - var(--sat,50px))}
+html[data-glass] .scrim.show .sheet{transform:none}
+html[data-glass]:not(.dark) .sheet{--glassBg:rgba(250,250,252,.86)}html.dark[data-glass] .sheet{--glassBg:rgba(34,37,44,.84)}
+html[data-glass] .grab{background-color:color-mix(in srgb,var(--text) 22%,transparent)}
+html[data-glass] .menu{border-radius:28px;padding:8px}html[data-glass] .mi{border-radius:20px;font-size:16px;font-weight:400}
+html[data-glass] #snack,html.dark[data-glass] #snack{border-radius:999px;color:var(--text);padding-left:20px}
+html[data-glass] #snack .ic,html[data-glass] #snack button{color:var(--brand)}

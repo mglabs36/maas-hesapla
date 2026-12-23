@@ -224,7 +224,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= TEMA =================
   // Görünümler (ekran düzeni) ve renk temaları: yalnızca görünüşü değiştirir, hesaba dokunmaz
   const LAYOUTS = [
-    { v: 'likit', t: 'Liquid Glass', d: 'iPhone’un cam arayüzü; sade ve net' },
+    { v: 'sade', t: 'Sade', d: 'Düz kartlar, büyük net maaş' },
     { v: 'kartlar', t: 'Kartlar', d: 'Renkli özet kart, kompakt sayaç kartları' },
     { v: 'liste', t: 'Liste', d: 'Sade, düzenli satırlar; ayarlar gibi' },
     { v: 'kadran', t: 'Kadran', d: 'Halka grafik ve yuvarlak sayaçlar' },
@@ -243,6 +243,9 @@ function WEBAPP(core, BOOT, ROLES) {
     { v: 'grafit', t: 'Grafit', c: ['#5b6470', '#343a43'] },
   ];
   let DARK = false, scrolled = false;
+  // Liquid Glass: görünümden bağımsız ayar; destekleyen telefonda kapatılmadıysa açıktır
+  const camVar = (() => { try { return !!JSON.parse(nat('caps') || '{}').cam; } catch (e) { return false; } })();
+  const glassOn = () => camVar && st.glass !== false;
   const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   // Android: gece/gündüz değişince uygulama yeniden başlamaz, telefon yeni durumu bildirir
@@ -256,6 +259,8 @@ function WEBAPP(core, BOOT, ROLES) {
     document.documentElement.classList.toggle('dark', DARK);
     document.documentElement.dataset.palette = st.palette === 'ozel' || PALETTES.some((x) => x.v === st.palette) ? st.palette : 'okyanus';
     applyCustom();
+    if (st.layout === 'likit') st.layout = 'sade'; // 1.0.54'te cam ayrı bir görünümdü
+    document.documentElement.toggleAttribute('data-glass', glassOn());
     document.documentElement.dataset.layout = LAYOUTS.some((x) => x.v === st.layout) ? st.layout : 'kartlar';
     document.documentElement.style.colorScheme = DARK ? 'dark' : 'light';
     // Mesai rengi temanın ana renginden uzak olanlardan seçilir: turkuaz ya da mor
@@ -769,8 +774,7 @@ function WEBAPP(core, BOOT, ROLES) {
       + secH('Rapor') + reportBtns();
   }
 
-  // ===== LIQUID GLASS =====
-  // İçerik düz ve sakin; cam yalnız üstte yüzen parçalarda (alt menü, düğmeler, ay seçici, pencereler)
+  // ===== SADE =====
   function lkHero(T) {
     const r = T.r, rule = r.rule || ruleFor(cst(), calc.days), pct = Math.min(100, Math.max(0, (r.counted / (rule.limit || 1)) * 100));
     const parts = mixParts(r, T.cut, kesOf(calc, cst())), sum = parts.reduce((a, x) => a + x[2], 0) || 1, sa = { fm: r.totalFmHours, bay: calc.bayram };
@@ -779,8 +783,8 @@ function WEBAPP(core, BOOT, ROLES) {
       + `<div class="lk-rows">${parts.filter((x) => x[2] > 0).map(([c, l, v]) => `<div><i class="${c}"></i><span>${esc({ base: 'Sabit maaş', fm: 'Fazla mesai', bay: 'Bayram mesaisi', cut: 'İcra kesintisi' }[c] || l)}${sa[c] ? `<em>${num(sa[c])} saat</em>` : ''}</span><b class="${c === 'cut' || c === 'kes' ? 'neg' : ''}">${c === 'cut' || c === 'kes' ? '−' : ''}${tl(v)} ₺</b></div>`).join('')}</div>`
       + `<div class="lk-hrs"><div><span>Sayılan saat</span><b>${num(r.counted)} <em>/ ${num(rule.limit)}</em></b></div><div class="lk-p"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
   }
-  const lkMonth = (label, prev, pick, next) => `<div class="lk-per glass"><button class="tap" aria-label="Önceki ay" onclick="${prev}">${ic('chevL')}</button><button class="lk-m tap" onclick="${pick}"><b>${esc(label)}</b>${ic('expand')}</button><button class="tap" aria-label="Sonraki ay" onclick="${next}">${ic('chevR')}</button></div>`;
-  function calcLikit() {
+  const lkMonth = (label, prev, pick, next) => `<div class="lk-per"><button class="tap" aria-label="Önceki ay" onclick="${prev}">${ic('chevL')}</button><button class="lk-m tap" onclick="${pick}"><b>${esc(label)}</b>${ic('expand')}</button><button class="tap" aria-label="Sonraki ay" onclick="${next}">${ic('chevR')}</button></div>`;
+  function calcSade() {
     const T = totals(calc, cst());
     return calcTop(firstName())
       + lkMonth(calc.label, 'A.shiftMonth(-1)', 'A.pickMonth()', 'A.shiftMonth(1)')
@@ -792,7 +796,7 @@ function WEBAPP(core, BOOT, ROLES) {
   }
 
   function calcFor(L) {
-    if (L === 'likit') return calcLikit();
+    if (L === 'sade') return calcSade();
     if (L === 'liste') return calcListe();
     if (L === 'kadran') return calcKadran();
     if (L === 'bento') return calcBento();
@@ -817,6 +821,7 @@ function WEBAPP(core, BOOT, ROLES) {
     const Pl = document.documentElement.dataset.palette || 'okyanus';
     const mode = st.theme || 'system';
     return topBar('Görünüm ve tema', { back: 1, over: 'Kendine göre ayarla' })
+      + (camVar ? card(row({ icon: 'palette', color: 'blue', title: 'Liquid Glass', sub: 'Alt menü, pencereler ve düğmeler cam olur; her görünümde çalışır', trail: `<label class="v-sw"><input type="checkbox" aria-label="Liquid Glass" ${glassOn() ? 'checked' : ''} onchange="A.setGlass(this.checked)"><i></i></label>` })) : '')
       + secH('Ekran düzeni', `<em>${LAYOUTS.length} görünüm</em>`)
       + `<button class="trybtn tap" onclick="A.lookPicker()">${ic('palette')}<span><b>Tüm görünümleri tam ekran dene</b><span>Kaydırarak karşılaştır, beğendiğini seç</span></span>${chev}</button>`
       + `<div class="llist">${LAYOUTS.map((x) => `<div class="lrow tap${x.v === L ? ' on' : ''}" role="button" tabindex="0" onclick="A.setLayout('${x.v}')">${previewHtml(x.v, 0.2)}<span class="lr-t"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></span><span class="lr-r">${x.v === L ? ic('check') : ''}</span></div>`).join('')}</div>`
@@ -1616,6 +1621,7 @@ function WEBAPP(core, BOOT, ROLES) {
       if (r.v !== 1 || !validHex(chosen)) return;
       st.customColor = chosen.toLowerCase(); st.palette = 'ozel'; saveSettings(); applyTheme(); haptic(); rerenderKeep();
     },
+    setGlass(on) { st.glass = !!on; saveSettings(); applyTheme(); haptic(); },
     setLayout(v) { if (!LAYOUTS.some((x) => x.v === v)) return; st.layout = v; saveSettings(); applyTheme(); haptic(); rerenderKeep(); snack(`Görünüm: ${LAYOUTS.find((x) => x.v === v).t}`, null, null, 'check'); },
     setPalette(v) { if (!PALETTES.some((x) => x.v === v)) return; st.palette = v; saveSettings(); applyTheme(); haptic(); rerenderKeep(); },
     setMode(v) { if (!THEMES.some((x) => x.v === v)) return; st.theme = v; saveSettings(); applyTheme(); haptic(); rerenderKeep(); },
@@ -1857,7 +1863,7 @@ function WEBAPP(core, BOOT, ROLES) {
     async resetSettings() {
       if (!(await confirmS('Varsayılanlara dönülsün mü?', 'Ücretler, kurallar ve ayarlar sıfırlanır. Profilin ve kayıtlı hesapların silinmez.', 'Sıfırla', true, 'reset'))) return;
       const before = ratesNow();
-      db.settings = { profile: st.profile, theme: st.theme, palette: st.palette, customColor: st.customColor, layout: st.layout, likit: st.likit, lookPicked: st.lookPicked, onboarded: st.onboarded, icra: st.icra, rateLog: st.rateLog, backupRem: st.backupRem }; st = getSettings();
+      db.settings = { profile: st.profile, theme: st.theme, palette: st.palette, customColor: st.customColor, layout: st.layout, glass: st.glass, lookPicked: st.lookPicked, onboarded: st.onboarded, icra: st.icra, rateLog: st.rateLog, backupRem: st.backupRem }; st = getSettings();
       logRates(before, ratesNow(), 'Varsayılanlara dönüldü', null, null); saveSettings(); applyTheme(); render('fade');
       snack('Varsayılan ayarlara dönüldü');
     },
@@ -1954,7 +1960,6 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= BAŞLAT =================
   document.body.insertAdjacentHTML('beforeend', `<nav class="navbar">${TABS.map(([k, t, i]) => `<button class="nav-i tap" data-tab="${k}" onclick="A.tab('${k}')"><span class="ind">${ic(i)}</span><span class="lab">${t}</span></button>`).join('')}</nav>`);
   applyTheme();
-  if (!st.likit && CAPS.cam) { st.likit = 1; st.layout = 'likit'; st.lookPicked = true; saveSettings(); applyTheme(); }
   if (!st.onboarded && !db.history.length) { render(); showOnboarding(false); }
   else {
     if (!st.profile.set) { ui.tab = 'set'; setTimeout(() => snack('Önce adını ve maaşını ayarla', null, null, 'info'), 500); }
