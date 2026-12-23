@@ -60,7 +60,7 @@ struct MaasSorguIntent: AppIntent {
     }
 }
 
-#if SIRI_AI // Xcode 27.3 ve sonrasıyla derlenirken açılır (.github/workflows/ios-ipa.yml)
+#if SIRI_AI // Yalnız geliştirici imzasıyla çalışır; Ad Hoc yayında kapalıdır
 @available(iOS 27.3, *) extension CalismaGunleriIntent: ToolIntent {}
 @available(iOS 27.3, *) extension AylikVardiyaIntent: ToolIntent {}
 @available(iOS 27.3, *) extension VardiyaDurumIntent: ToolIntent {}

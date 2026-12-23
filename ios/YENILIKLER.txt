@@ -1,3 +1,2 @@
-Liquid Glass artık ayrı bir görünüm değil, açılıp kapanan bir ayar: Ayarlar › Görünüm ve tema. Bütün görünümlerde çalışır.
-Önceki sürümdeki ekran düzeni “Sade” adıyla görünümler arasında duruyor.
-Bu sürüm için Geliştirici Modu açık olmalı (iPhone Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu).
+Bu sürümden itibaren Geliştirici Modu gerekmiyor; güncellemeyi kurduktan sonra kapatabilirsin.
+Yapay zekâlı Siri’nin uygulama araçları kaldırıldı; Siri kısayolları duruyor.

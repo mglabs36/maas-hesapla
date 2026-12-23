@@ -1193,7 +1193,7 @@ function WEBAPP(core, BOOT, ROLES) {
     const step = (n, t) => `<div class="row"><span class="num purple">${n}</span><div class="row-t"><span class="s-st">${t}</span></div></div>`;
     return topBar('Siri', { back: 1 })
       + secH('Doğrudan sor') + card(...['Ayın 25’inde çalışıyor muyum', 'Yarın vardiyam var mı', 'Ne zaman izinliyim', 'Cuma kimlerle çalışıyorum', 'Bu ay maaşım ne kadar'].map((t) => `<div class="row"><div class="row-t"><b>“${t}”</b></div></div>`))
-      + '<p class="foot">Siri takvimine bakarsa cümleye uygulamanın adını ekle: “MG Security’ye göre ayın 25’inde çalışıyor muyum”. Yapay zekâlı Siri için iOS 27.3 gerekir.</p>'
+      + '<p class="foot">Siri takvimine bakarsa ya da başka bir şey anlatırsa aşağıdaki kestirmeyi kur.</p>'
       + secH('Olmazsa: bir kez kur') + card(
         step(1, 'Aşağıdaki düğmeyle <b>Kestirmeler</b>’i aç, sağ üstte <b>+</b>’ya bas.'),
         step(2, 'Aramaya <b>MG Security</b> yaz, <b>Soru sor</b>’u seç.'),

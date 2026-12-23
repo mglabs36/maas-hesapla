@@ -11,7 +11,7 @@ Hazır APK, deponun sağındaki **Releases** bölümünde en üstteki sürümde:
 
 iOS uygulaması da her değişiklikte GitHub'da derlenir. **Releases** bölümünde iki dosya olur:
 
-- `MG-Security-PRO-AdHoc.ipa`: Ad Hoc imzalı; yalnız `DEVICE_UDID` listesindeki telefonlara, kurulum sayfasından kurulur.
+- `MG-Security-PRO.ipa`: Ad Hoc imzalı; yalnız `DEVICE_UDID` listesindeki telefonlara, kurulum sayfasından kurulur.
 - `MaasHesapla-iOS.ipa`: imzasız; SideStore ya da LiveContainer için.
 
 ## Vardiyalarım (nöbet çizelgesi)
