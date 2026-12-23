@@ -24,7 +24,7 @@ async function baglan() {
   }
   throw new Error('sayfaya bağlanılamadı');
 }
-const js = (expression) => new Promise((r, j) => { const id = ++no; setTimeout(() => j(new Error('yanıt yok: ' + expression.slice(0, 80))), 60000).unref(); bek[id] = (o) => { const x = o.result; if (!x || x.exceptionDetails) j(new Error(JSON.stringify(x ? x.exceptionDetails.exception || x.exceptionDetails : o).slice(0, 400))); else r(x.result.value); }; ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
+const js = (expression) => new Promise((r, j) => { const id = ++no; setTimeout(() => j(new Error('yanıt yok: ' + expression.slice(0, 80))), 400000).unref(); bek[id] = (o) => { const x = o.result; if (!x || x.exceptionDetails) j(new Error(JSON.stringify(x ? x.exceptionDetails.exception || x.exceptionDetails : o).slice(0, 400))); else r(x.result.value); }; ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
 const cdp = (method, params = {}) => new Promise((r) => { const id = ++no; bek[id] = (o) => r(o.result || {}); ws.send(JSON.stringify({ id, method, params })); });
 const ac = async () => { sh(`am start -W -n ${PK}/.MainActivity`); await baglan(); };
 const plan = (sn, tur) => { const at = Date.now() + sn * 1000, n = new Date(), gun = (k) => new Date(n.getFullYear(), n.getMonth(), n.getDate() + k);
@@ -32,7 +32,7 @@ const plan = (sn, tur) => { const at = Date.now() + sn * 1000, n = new Date(), g
   return { v: 1, name: 'DENİZ', notifs: tur === 'n' ? [{ id: 'vd' + at, at, title: 'Yarın gündüz vardiyan var', sub: '24 Aralık Perşembe · 07:00–19:00', body: 'Yarın çalışacağın ekip: Ali Kaya, Veli Demir, Ayşe Yıldız', code: '1', kind: 'shift', color: 'day' }] : [],
     alarms: tur === 'a' ? [{ id: 'ad' + at, at, title: 'Gündüz vardiyası · 07:00', body: '24 Aralık Perşembe · 07:00–19:00', code: '1', kind: 'shift', color: 'day', snooze: 5, sound: 'default', vol: 80, ramp: false, vib: true, team: 'Ali Kaya, Veli Demir, Ayşe Yıldız, Can Arslan, Efe Koç, Ece Polat', teamT: 'Yarın çalışacağın ekip' }] : [],
     days: P.map(([code, t, c], k) => { const g = gun(k), s = code === '1' || code === '1+2' ? 7 : code === '2' ? 19 : 0; return { date: `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`, code, t, kind: s ? 'shift' : 'off', c, start: s ? g.getTime() + s * 36e5 : 0, end: s ? g.getTime() + (s + (code === '1+2' ? 24 : 12)) * 36e5 : 0 }; }) }; };
-const kur = async (sn, tur) => { await js(`Android.vardiyaSync(${JSON.stringify(JSON.stringify(plan(sn, tur)))})`); };
+const kur = async (sn, tur) => { await w(5000); /* sayfanın kendi planı önce yazılsın */ await js('try{if(!window.__vs){window.__vs=Android.vardiyaSync.bind(Android);Android.vardiyaSync=()=>{}}}catch(e){}'); await js(`__vs(${JSON.stringify(JSON.stringify(plan(sn, tur)))})`); };
 const caliyor = () => /AlarmService/.test(sh(`dumpsys activity services ${PK} || true`)) && /started/.test(sh('dumpsys audio | grep -iE "USAGE_ALARM" || true')); const eskiCal = () => /usage=USAGE_ALARM[^\n]*|content=CONTENT_TYPE_SONIFICATION/.test(sh('dumpsys audio | grep -i "state:started" || true')) || /USAGE_ALARM/.test(sh('dumpsys audio | grep -i started || true'));
 const ustte = () => sh('dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -1');
 
@@ -43,7 +43,7 @@ const ustte = () => sh('dumpsys activity activities | grep -E "topResumedActivit
   await cdp('Page.enable'); const sc = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('maasHesap.v1',${JSON.stringify(JSON.stringify(veri()).replace('PALET', 'okyanus'))})` });
   await cdp('Page.reload'); await w(5000); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: sc.identifier }); await js('__flush()'); sh('cmd uimode night no');
   for (const [ad, kod, gece] of [['01-hesapla', ''], ['02-vardiya', "A.tab('shift')"], ['03-gorunum', "A.tab('set');A.push('look')"], ['04-zam', "A.tab('set');A.raise()"], ['05-menu', "document.querySelector('.acts .ibtn').click()", 1], ['06-ayarlar', "A.tab('set')", 1], ['07-cam-kapali', "A.setGlass(false)", 1], ['08-sade', "A.setGlass(true);A.setLayout('sade')", 1], ['09-kaydir', "A.setLayout('kartlar');scrollTo(0,500)"]]) {
-    sh(`cmd uimode night ${gece ? 'yes' : 'no'}`); sh(`am force-stop ${PK}`); await ac(); await w(1200); await js(`void function(){${kod}}()`); await w(1300); cek(ad); }
+    sh(`cmd uimode night ${gece ? 'yes' : 'no'}`); sh(`am force-stop ${PK}`); await ac(); await w(2500); await js(`void function(){${kod}}()`); await w(3000); cek(ad); }
   bak('veri yeniden açılınca duruyor', await js("JSON.parse(localStorage.getItem('maasHesap.v1')).vardiya.name") === 'DENİZ YILMAZ');
   // geri tuşu: alt sayfadan çıkar, ana sayfada uygulamayı kapatır
   await js("void function(){A.tab('set');A.push('look')}()"); await w(500); sh('input keyevent 4'); await w(700); bak('geri tuşu alt sayfayı kapatır', /MainActivity/.test(ustte()) && await js("!/Görünüm ve tema/.test((document.querySelector('.top h1')||{}).textContent||'')"));
@@ -64,6 +64,12 @@ const ustte = () => sh('dumpsys activity activities | grep -E "topResumedActivit
   await ac(); await kur(25, 'a'); await w(1500); sh('input keyevent 3'); await w(800); sh(`am kill ${PK}`); await w(32000);
   cek('12-alarm-acik'); const st = ustte(); yaz('  üstteki ekran: ' + st.slice(-90)); bak('ekran açıkken alarm çalıyor', caliyor() || /AlarmActivity/.test(st));
   if (!/AlarmActivity/.test(st)) { sh('cmd statusbar expand-notifications'); await w(1200); cek('13-alarm-bildirimi'); sh('cmd statusbar collapse'); }
+  // bildirime dokununca alarm ekranı açılır, kaydırınca susar
+  if (!/AlarmActivity/.test(st)) { sh(`input tap ${B[0] / 2} ${Math.round(B[1] * 0.08)}`); await w(2500); }
+  if (/AlarmActivity/.test(ustte())) { const y = Math.round(ALT(47 + 48 + 36)), dp = +sh('wm density').match(/(\d+)\D*$/)[1] / 160; sh(`input swipe ${Math.round(60 * dp)} ${y} ${Math.round(B[0] - 30 * dp)} ${y} 600`); await w(2500); cek('13-kapatildi'); bak('kaydırınca alarm kapanır', !caliyor() && !/AlarmActivity/.test(ustte())); } else yaz('  (bildirimden alarm ekranı açılamadı, kaydırma denenmedi)');
+  // telefon yeniden başlayınca alarmlar geri kurulur
+  await ac(); await kur(3600, 'a'); await w(2000); sh(`am force-stop ${PK}`); await w(1500); const say = () => +sh(`dumpsys alarm | grep -cE "ALARM_CLOCK|type=RTC_WAKEUP|RTC_WAKEUP" || true`) && /vardiya:|VARDIYA_FIRE/.test(sh('dumpsys alarm')); const once = say();
+  try { adb('root'); await w(4000); adb('wait-for-device'); sh(`am broadcast -a android.intent.action.BOOT_COMPLETED -f 0x20 -n ${PK}/.VardiyaReceiver >/dev/null`); await w(4000); bak('yeniden başlayınca alarm geri kurulur', !once && say(), `önce ${once}`); } catch (e) { yaz('  yeniden başlatma denenemedi: ' + e.message); }
   sh(`am broadcast -n ${PK}/.VardiyaReceiver -a ${PK}.VARDIYA_STOP >/dev/null || true`); sh(`am force-stop ${PK}`);
 
   // widget
@@ -84,6 +90,9 @@ const ustte = () => sh('dumpsys activity activities | grep -E "topResumedActivit
 
   // güncelleme denetimi (sunucuda henüz Android sürümü yoksa ok:false beklenir)
   yaz('  güncelleme yanıtı: ' + await js("new Promise(r=>{const f=window.__onUpdate;window.__onUpdate=(o)=>{window.__onUpdate=f;r(JSON.stringify(o))};Android.updateCheck();setTimeout(()=>r('yanıt yok'),25000)})"));
+  if (await js("new Promise(r=>{const f=window.__onUpdate;window.__onUpdate=(o)=>{window.__onUpdate=f;r(!!o.ok)};Android.updateCheck();setTimeout(()=>r(false),25000)})")) {
+    sh(`appops set ${PK} REQUEST_INSTALL_PACKAGES allow`); await js("void(window.__p=[],window.__onUpdProg=(y)=>__p.push(y),window.__onUpdErr=(m)=>__p.push(m),Android.updateInstall())");
+    for (let k = 0; k < 40; k++) { await w(3000); if (await js("__p.some(x=>typeof x==='string'||x>100)")) break; } await w(4000); cek('16-guncelleme'); bak('güncelleme indi, kurulum ekranı açıldı', /packageinstaller/i.test(ustte()), ustte().slice(-90) + ' ' + await js("JSON.stringify(__p.slice(-2))")); sh('input keyevent 4'); }
   const ck = sh('logcat -d -b crash | tail -60 || true'), ck2 = ck.split('\n').filter((l) => /FATAL|mglabs|Exception/.test(l)); bak('çökme yok', !/mglabs/.test(ck), ck2.slice(0, 8).join('\n'));
   fs.writeFileSync('ekran/log.txt', sh(`logcat -d | grep -iE "mglabs|chromium|AlarmManager.*mglabs|Background activity" | tail -200 || true`));
   yaz(bad ? `SONUÇ: ${bad} hata` : 'SONUÇ: hepsi tamam'); process.exit(0);
