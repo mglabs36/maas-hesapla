@@ -61,3 +61,10 @@ jobs:
         run: |
           cp paket/app-release.apk MaasHesapla.apk
           gh release create "v1.0.$SURUM_NO" MaasHesapla.apk paket/surum.json --target "$GITHUB_SHA" --title "MG Security PRO Android 1.0.$SURUM_NO" --notes "Android sürümü" --latest
+
+      # İmzasız paket herkese görünmeyen taslak sürüme konur; imzalanınca yayınlanır
+      - name: Taslak sürüm
+        if: env.ANDROID_SIGNING == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.$SURUM_NO" paket/* --draft --target "$GITHUB_SHA" --title "MG Security PRO Android 1.0.$SURUM_NO" --notes "Android sürümü"
