@@ -1,7 +1,7 @@
 // Ekran görüntüsü adımları: ad -> uygulamada çalışacak kod. Bütün isimler uydurmadır.
 const ADIM = {
-  'isinma': '', 'kartlar': "A.setLayout('kartlar')", 'liste-acik': "A.setLayout('liste');A.tab('shift')", 'kapali': "A.setLayout('kadran');setTimeout(()=>A.setGlass(false),1500)", 'yeniden': "A.setLayout('bento');A.setGlass(false);setTimeout(()=>A.setGlass(true),1500)",
-  'ayar-acik': "A.tab('set');A.push('look')", 'cam-zam': "A.setLayout('cam');A.tab('set');A.raise()",
+  'isinma': '', 'ayar-acik': "A.tab('set');A.push('look')", 'yeniden': "A.setLayout('bento');A.setGlass(false);setTimeout(()=>A.setGlass(true),1500)",
+  'dokun-acik': "A.tab('set');A.push('look');let k=0;const t=setInterval(()=>{document.querySelector('.v-sw input').click();if(++k>5)clearInterval(t)},700)",
 };
 const ad = require.main === module ? process.argv[2] : 'hesapla'; if (!ad) { console.log(Object.keys(ADIM).join('\n')); process.exit(0); }
 const veri = () => {

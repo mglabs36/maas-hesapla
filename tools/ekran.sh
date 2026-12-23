@@ -17,5 +17,7 @@ xcrun simctl install "$D" "$APP"
 for A in $(node tools/ekran-adim.js); do
   xcrun simctl ui "$D" appearance "$([[ $A == *acik ]] && echo light || echo dark)"
   SIMCTL_CHILD_MG_ORNEK="$(node tools/ekran-adim.js "$A")" xcrun simctl launch --terminate-running-process "$D" com.mglabs.maashesapla.ios >/dev/null
-  sleep 25; xcrun simctl io "$D" screenshot "ekran/$A.png" >/dev/null 2>&1; echo "$A"
+  # Benzetim yavaş açılabilir: boş ekran (küçük dosya) gelirse bekleyip yeniden çeker
+  for T in 1 2 3 4; do sleep 25; xcrun simctl io "$D" screenshot "ekran/$A.png" >/dev/null 2>&1; B=$(stat -f%z "ekran/$A.png"); echo "$A deneme $T: $B bayt, uygulama $(xcrun simctl spawn "$D" launchctl list | grep -c mglabs || true)"; [ "$B" -gt 200000 ] && break; done
 done
+ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i maas || echo "çökme kaydı yok"
