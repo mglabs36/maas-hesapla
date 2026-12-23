@@ -24,9 +24,11 @@ public class VardiyaWidget extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager wm, int[] ids) { update(c, wm, ids); }
 
     static void update(Context c, AppWidgetManager wm, int[] ids) {
-        RemoteViews v = gorunum(c);
-        for (int id : ids) wm.updateAppWidget(id, v);
+        for (int id : ids) wm.updateAppWidget(id, gorunum(c, wm.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200) < 128));
     }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager wm, int id, android.os.Bundle o) { update(c, wm, new int[]{id}); }
 
     private static int[] stil(String renk) {
         switch (renk == null ? "" : renk) {
@@ -41,7 +43,8 @@ public class VardiyaWidget extends AppWidgetProvider {
         }
     }
 
-    static RemoteViews gorunum(Context c) {
+    /** kisa: alçak widget; ayın günleri yazılmaz */
+    static RemoteViews gorunum(Context c, boolean kisa) {
         Locale tr = Locale.forLanguageTag("tr-TR");
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.vardiya_widget);
         Intent open = new Intent(c, MainActivity.class).putExtra("tab", "shift").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -91,6 +94,7 @@ public class VardiyaWidget extends AppWidgetProvider {
                 g.setInt(R.id.g_kod, "setBackgroundResource", st[0]);
                 g.setTextColor(R.id.g_kod, c.getColor(st[1]));
                 g.setTextViewText(R.id.g_no, String.valueOf(cc.get(Calendar.DAY_OF_MONTH)));
+                g.setViewVisibility(R.id.g_no, kisa ? View.GONE : View.VISIBLE);
                 v.addView(R.id.w_week, g);
                 n++;
             }

@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Çalan alarmın sesi (çalar saat uygulamaları için ayrılmış ön plan servisi) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Uygulama içi güncelleme: sürüm denetimi, indirme ve kurulum ekranı -->
@@ -47,6 +50,8 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@style/AlarmTheme" />
+
+        <service android:name=".AlarmService" android:exported="false" android:foregroundServiceType="systemExempted" />
 
         <receiver android:name=".VardiyaReceiver" android:exported="false">
             <intent-filter>

@@ -69,8 +69,10 @@ public class AlarmActivity extends Activity {
         // yedek bildirim (ses kanaldan çalıyorsa) kapatılır; ses buradan çalar
         int nid = (id == null ? "x" : id).hashCode();
         try { getSystemService(NotificationManager.class).cancel(nid); } catch (Exception ignored) { }
-        AlarmRinger.start(this, id, in.getStringExtra("sound"), in.getIntExtra("vol", 100), in.getBooleanExtra("ramp", false), in.getBooleanExtra("vib", true));
-        Vardiya.ongoing(this, in, nid);
+        if (id == null || !id.equals(AlarmRinger.activeId)) {
+            try { AlarmService.baslat(this, in); }
+            catch (Exception e) { AlarmRinger.start(this, id, in.getStringExtra("sound"), in.getIntExtra("vol", 100), in.getBooleanExtra("ramp", false), in.getBooleanExtra("vib", true)); }
+        }
         build(in);
     }
 
