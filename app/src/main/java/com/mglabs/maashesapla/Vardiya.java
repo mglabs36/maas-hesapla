@@ -31,6 +31,7 @@ public final class Vardiya {
     static final String ACT_FIRE = "com.mglabs.maashesapla.VARDIYA_FIRE";
     static final String ACT_STOP = "com.mglabs.maashesapla.VARDIYA_STOP";
     static final String ACT_SNOOZE = "com.mglabs.maashesapla.VARDIYA_SNOOZE";
+    static final String ACT_WIDGET = "com.mglabs.maashesapla.VARDIYA_WIDGET";
     static final String CH_LIVE = "vardiya_alarm_live";
     static final int ONGOING_ID = 777001;
 
@@ -100,6 +101,7 @@ public final class Vardiya {
         i.putExtra("sound", n.optString("sound", "default"));
         i.putExtra("vol", n.optInt("vol", 100));
         i.putExtra("team", n.optString("team", ""));
+        i.putExtra("teamT", n.optString("teamT", ""));
         i.putExtra("ramp", n.optBoolean("ramp", false));
         i.putExtra("vib", n.optBoolean("vib", true));
         return i;
@@ -130,6 +132,9 @@ public final class Vardiya {
         i.putExtra("id", n.optString("id"));
         i.putExtra("title", n.optString("title", "Vardiya"));
         i.putExtra("body", n.optString("body", ""));
+        i.putExtra("sub", n.optString("sub", ""));
+        i.putExtra("code", n.optString("code", ""));
+        i.putExtra("color", n.optString("color", ""));
         i.putExtra("alarm", alarm);
         i.putExtra("snooze", n.optInt("snooze", 0));
         i.putExtra("sound", n.optString("sound", "default"));
@@ -197,13 +202,35 @@ public final class Vardiya {
         p.edit().putInt("count", count).apply();
     }
 
+    /** Plandaki renk adı (gündüz, gece, izin…) ya da #rrggbb; tanınmazsa verilen renk */
+    static int renk(String c, int yoksa) {
+        if (c == null) return yoksa;
+        switch (c) {
+            case "day": return 0xFFF2D28B;
+            case "night": return 0xFFB9C1EC;
+            case "mid": return 0xFFA9DAD2;
+            case "leave": return 0xFFB4DFC0;
+            case "sick": return 0xFFF0B9B6;
+            case "unpaid": return 0xFFF2C6A6;
+            case "h24": return 0xFFF0BE93;
+            default:
+        }
+        try { if (c.startsWith("#")) return Color.parseColor(c); } catch (Exception ignored) { }
+        return yoksa;
+    }
+
+    static String ekipBaslik(Intent in) {
+        String t = in.getStringExtra("teamT");
+        return t == null || t.isEmpty() ? "Çalışacağın ekip" : t;
+    }
+
     static Bitmap badge(String code, String color) {
         int S = 192;
         Bitmap b = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         int col = Color.parseColor("#46699C");
-        try { if (color != null && color.startsWith("#")) col = Color.parseColor(color); } catch (Exception ignored) { }
+        col = renk(color, col);
         p.setColor(col);
         cv.drawCircle(S / 2f, S / 2f, S / 2f, p);
         p.setColor(Color.parseColor("#1B1B1B"));
@@ -219,7 +246,11 @@ public final class Vardiya {
     /** Alarm ekranı açıkken: sessiz, kalıcı bildirim (Ertele / Kapat) */
     static void markDone(Context c, String id) {
         if (id == null) return;
-        prefs(c).edit().putLong("done_" + id, System.currentTimeMillis()).apply();
+        SharedPreferences.Editor e = prefs(c).edit();
+        // eski kapatma kayıtları birikmesin
+        for (java.util.Map.Entry<String, ?> x : prefs(c).getAll().entrySet())
+            if (x.getKey().startsWith("done_") && x.getValue() instanceof Long && System.currentTimeMillis() - (Long) x.getValue() > 86400000L) e.remove(x.getKey());
+        e.putLong("done_" + id, System.currentTimeMillis()).apply();
     }
     static boolean isDone(Context c, String id) {
         long t = prefs(c).getLong("done_" + id, 0);
@@ -259,7 +290,7 @@ public final class Vardiya {
         b.setSmallIcon(R.drawable.ic_mono).setContentTitle(title).setContentText(sub != null && !sub.isEmpty() ? sub : body).setAutoCancel(true).setContentIntent(pOpen)
                 .setCategory(alarm ? Notification.CATEGORY_ALARM : Notification.CATEGORY_REMINDER)
                 .setStyle(new Notification.BigTextStyle().setBigContentTitle(title).bigText((sub != null && !sub.isEmpty() ? sub + "\n" : "") + (body == null ? "" : body)
-                        + (in.getStringExtra("team") != null && !in.getStringExtra("team").isEmpty() ? "\nÇalışacağın ekip: " + in.getStringExtra("team") : "")))
+                        + (in.getStringExtra("team") != null && !in.getStringExtra("team").isEmpty() ? "\n" + ekipBaslik(in) + ": " + in.getStringExtra("team") : "")))
                 .setVisibility(Notification.VISIBILITY_PUBLIC).setColor(Color.parseColor("#46699C")).setShowWhen(true);
         if (in.getStringExtra("code") != null && !in.getStringExtra("code").isEmpty()) b.setLargeIcon(badge(in.getStringExtra("code"), in.getStringExtra("color")));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX);
@@ -307,8 +338,18 @@ public final class Vardiya {
     }
 
     static void updateWidgets(Context c) {
-        AppWidgetManager wm = AppWidgetManager.getInstance(c);
-        int[] ids = wm.getAppWidgetIds(new ComponentName(c, VardiyaWidget.class));
-        if (ids.length > 0) VardiyaWidget.update(c, wm, ids);
+        try {
+            AppWidgetManager wm = AppWidgetManager.getInstance(c);
+            if (wm == null) return;
+            int[] ids = wm.getAppWidgetIds(new ComponentName(c, VardiyaWidget.class));
+            if (ids.length > 0) VardiyaWidget.update(c, wm, ids);
+        } catch (Exception ignored) { }
+    }
+
+    /** Vardiya başlayınca, bitince ve gece yarısı widget kendini yeniler */
+    static void widgetAt(Context c, long at) {
+        Intent i = new Intent(c, VardiyaReceiver.class).setAction(ACT_WIDGET);
+        PendingIntent x = PendingIntent.getBroadcast(c, 8, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try { c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, at, x); } catch (Exception ignored) { }
     }
 }

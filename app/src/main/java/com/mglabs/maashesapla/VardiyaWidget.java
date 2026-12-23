@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -23,65 +24,87 @@ public class VardiyaWidget extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager wm, int[] ids) { update(c, wm, ids); }
 
     static void update(Context c, AppWidgetManager wm, int[] ids) {
+        RemoteViews v = gorunum(c);
+        for (int id : ids) wm.updateAppWidget(id, v);
+    }
+
+    private static int[] stil(String renk) {
+        switch (renk == null ? "" : renk) {
+            case "day": return new int[]{R.drawable.w_day, R.color.w_day_y};
+            case "night": return new int[]{R.drawable.w_night, R.color.w_night_y};
+            case "mid": return new int[]{R.drawable.w_mid, R.color.w_mid_y};
+            case "leave": return new int[]{R.drawable.w_leave, R.color.w_leave_y};
+            case "sick": return new int[]{R.drawable.w_sick, R.color.w_sick_y};
+            case "unpaid": return new int[]{R.drawable.w_unpaid, R.color.w_unpaid_y};
+            case "h24": return new int[]{R.drawable.w_h24, R.color.w_h24_y};
+            default: return new int[]{R.drawable.w_off, R.color.w_off_y};
+        }
+    }
+
+    static RemoteViews gorunum(Context c) {
+        Locale tr = Locale.forLanguageTag("tr-TR");
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.vardiya_widget);
         Intent open = new Intent(c, MainActivity.class).putExtra("tab", "shift").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        String title = "Çizelge yok", sub = "Uygulamada Vardiya sekmesinden ekle", week = "";
-        long target = 0;
+        v.removeAllViews(R.id.w_week);
+        String title = "Çizelge yok", sub = "Vardiya sekmesinden çizelgeni ekle";
+        long now = System.currentTimeMillis(), target = 0;
         try {
             JSONArray days = new JSONObject(Vardiya.prefs(c).getString("plan", "{}")).optJSONArray("days");
-            long now = System.currentTimeMillis();
-            SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.forLanguageTag("tr-TR"));
-            SimpleDateFormat ymd = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            SimpleDateFormat hm = new SimpleDateFormat("HH:mm", tr), ymd = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
             String today = ymd.format(new Date(now));
-            Calendar cal = Calendar.getInstance(); cal.add(Calendar.DAY_OF_MONTH, 1);
+            Calendar cal = Calendar.getInstance();
+            cal.add(Calendar.DAY_OF_MONTH, 1);
             String tomorrow = ymd.format(cal.getTime());
-            if (days != null && days.length() > 0) {
-                JSONObject cur = null, next = null;
-                for (int k = 0; k < days.length(); k++) {
-                    JSONObject d = days.getJSONObject(k);
-                    long s = d.optLong("start", 0), e = d.optLong("end", 0);
-                    if (s > 0 && s <= now && e > now) cur = d;
-                    if (s > now && next == null) next = d;
-                }
-                if (cur != null) {
-                    title = cur.optString("t") + " vardiyasındasın";
-                    sub = hm.format(new Date(cur.optLong("end"))) + "'de bitiyor";
-                    target = cur.optLong("end");
-                } else if (next != null) {
-                    String ds = next.optString("date");
-                    String w = ds.equals(today) ? "Bugün" : ds.equals(tomorrow) ? "Yarın" : ds.substring(8) + "." + ds.substring(5, 7);
-                    title = w + " " + next.optString("t").toLowerCase(Locale.forLanguageTag("tr-TR"));
-                    sub = hm.format(new Date(next.optLong("start"))) + "–" + hm.format(new Date(next.optLong("end")));
-                    target = next.optLong("start");
-                } else { title = "Yaklaşan vardiya yok"; sub = ""; }
-                StringBuilder sb = new StringBuilder();
-                String[] gn = {"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"};
-                int shown = 0;
-                for (int k = 0; k < days.length() && shown < 7; k++) {
-                    JSONObject d = days.getJSONObject(k);
-                    if (d.optString("date").compareTo(today) < 0) continue;
-                    Date dt = ymd.parse(d.optString("date"));
-                    Calendar cc = Calendar.getInstance(); cc.setTime(dt);
-                    String code = d.optString("code");
-                    if (sb.length() > 0) sb.append("   ");
-                    sb.append(gn[cc.get(Calendar.DAY_OF_WEEK) - 1]).append(' ').append(code.isEmpty() ? "–" : code);
-                    shown++;
-                }
-                week = sb.toString();
+            JSONObject cur = null, next = null;
+            boolean dolu = false;
+            for (int k = 0; days != null && k < days.length(); k++) {
+                JSONObject d = days.getJSONObject(k);
+                if (!d.optString("code").isEmpty()) dolu = true;
+                long s = d.optLong("start", 0), e = d.optLong("end", 0);
+                if (s > 0 && s <= now && e > now) cur = d;
+                if (s > now && next == null) next = d;
             }
-            v.setTextViewText(R.id.w_title, title);
-            v.setTextViewText(R.id.w_sub, sub);
-            v.setTextViewText(R.id.w_week, week);
-            if (target > now) {
-                v.setViewVisibility(R.id.w_timer, View.VISIBLE);
-                v.setChronometer(R.id.w_timer, SystemClock.elapsedRealtime() + (target - now), null, true);
-                if (android.os.Build.VERSION.SDK_INT >= 24) v.setChronometerCountDown(R.id.w_timer, true);
-            } else v.setViewVisibility(R.id.w_timer, View.GONE);
-        } catch (Exception e) {
-            v.setTextViewText(R.id.w_title, title);
-            v.setTextViewText(R.id.w_sub, sub);
+            if (cur != null) {
+                target = cur.optLong("end");
+                title = cur.optString("t") + " vardiyası";
+                sub = "Bitiş " + hm.format(new Date(target)) + ", kalan";
+            } else if (next != null) {
+                target = next.optLong("start");
+                String ds = next.optString("date");
+                String w = ds.equals(today) ? "Bugün" : ds.equals(tomorrow) ? "Yarın" : new SimpleDateFormat("d MMMM", tr).format(new Date(target));
+                title = w + " " + next.optString("t").toLowerCase(tr);
+                sub = hm.format(new Date(target)) + "–" + hm.format(new Date(next.optLong("end"))) + ", başlamasına";
+            } else if (dolu) { title = "Yaklaşan vardiya yok"; sub = "Yeni ayın çizelgesini ekleyebilirsin"; }
+            String[] gn = {"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"};
+            for (int k = 0, n = 0; dolu && k < days.length() && n < 7; k++) {
+                JSONObject d = days.getJSONObject(k);
+                if (d.optString("date").compareTo(today) < 0) continue;
+                Calendar cc = Calendar.getInstance();
+                cc.setTime(ymd.parse(d.optString("date")));
+                String code = d.optString("code");
+                int[] st = stil(code.isEmpty() ? "" : d.optString("c"));
+                RemoteViews g = new RemoteViews(c.getPackageName(), R.layout.vardiya_widget_gun);
+                g.setTextViewText(R.id.g_ad, gn[cc.get(Calendar.DAY_OF_WEEK) - 1]);
+                g.setTextViewText(R.id.g_kod, code.isEmpty() ? "–" : code);
+                g.setTextViewTextSize(R.id.g_kod, TypedValue.COMPLEX_UNIT_SP, code.length() > 2 ? 10 : 13);
+                g.setInt(R.id.g_kod, "setBackgroundResource", st[0]);
+                g.setTextColor(R.id.g_kod, c.getColor(st[1]));
+                g.setTextViewText(R.id.g_no, String.valueOf(cc.get(Calendar.DAY_OF_MONTH)));
+                v.addView(R.id.w_week, g);
+                n++;
+            }
+        } catch (Exception ignored) { }
+        v.setTextViewText(R.id.w_title, title);
+        v.setTextViewText(R.id.w_sub, sub);
+        v.setViewVisibility(R.id.w_timer, target > now ? View.VISIBLE : View.GONE);
+        if (target > now) {
+            v.setChronometer(R.id.w_timer, SystemClock.elapsedRealtime() + (target - now), null, true);
+            v.setChronometerCountDown(R.id.w_timer, true);
         }
-        for (int id : ids) wm.updateAppWidget(id, v);
+        Calendar g = Calendar.getInstance();
+        g.add(Calendar.DAY_OF_MONTH, 1); g.set(Calendar.HOUR_OF_DAY, 0); g.set(Calendar.MINUTE, 0); g.set(Calendar.SECOND, 5);
+        Vardiya.widgetAt(c, target > now ? Math.min(target + 1000, g.getTimeInMillis()) : g.getTimeInMillis());
+        return v;
     }
 }

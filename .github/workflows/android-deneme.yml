@@ -1,0 +1,47 @@
+name: Android deneme
+
+# "android" dalında uygulamayı emülatörde açıp dener, görüntüleri "android-ekran-<api>" dalına koyar. Sürüm yayınlamaz.
+on:
+  push:
+    branches: [android]
+
+permissions:
+  contents: write
+
+jobs:
+  deneme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Deneme APK'sı
+        env: { EMULATOR: '1', SURUM_NO: '1' }
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon && npm i --no-save --no-package-lock ws
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde dene
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: adb install -r app/build/outputs/apk/debug/app-debug.apk && node tools/android-deneme.js
+      - name: Görüntüleri dala koy
+        if: always()
+        run: |
+          mkdir -p ekran && cd ekran && git init -q -b "android-ekran-${{ matrix.api }}" && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Android ${{ matrix.api }} ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "android-ekran-${{ matrix.api }}"

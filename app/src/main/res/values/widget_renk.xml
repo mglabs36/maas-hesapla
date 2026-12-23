@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_bg">#FFFFFF</color>
+    <color name="w_text">#1C232C</color>
+    <color name="w_text2">#5B6470</color>
+    <color name="w_day_a">#F2E6C7</color>
+    <color name="w_day_y">#7A5412</color>
+    <color name="w_night_a">#DEE0F2</color>
+    <color name="w_night_y">#333F7D</color>
+    <color name="w_mid_a">#D6EDE8</color>
+    <color name="w_mid_y">#245E59</color>
+    <color name="w_leave_a">#DBF0E3</color>
+    <color name="w_leave_y">#2B6B45</color>
+    <color name="w_sick_a">#F5DEDE</color>
+    <color name="w_sick_y">#9C3B36</color>
+    <color name="w_unpaid_a">#F7E3D4</color>
+    <color name="w_unpaid_y">#8A4A1C</color>
+    <color name="w_h24_a">#F2DBC7</color>
+    <color name="w_h24_y">#7A3D12</color>
+    <color name="w_off_a">#ECEEF1</color>
+    <color name="w_off_y">#5B6470</color>
+</resources>

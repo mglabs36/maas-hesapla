@@ -11,6 +11,7 @@ public class VardiyaReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent in) {
         String a = in.getAction();
         if (Vardiya.ACT_FIRE.equals(a)) Vardiya.fire(c, in);
+        else if (Vardiya.ACT_WIDGET.equals(a)) Vardiya.updateWidgets(c);
         else if (Vardiya.ACT_SNOOZE.equals(a)) Vardiya.snooze(c, in);
         else if (Vardiya.ACT_STOP.equals(a)) {
             AlarmRinger.stop();
@@ -20,7 +21,7 @@ public class VardiyaReceiver extends BroadcastReceiver {
             nm.cancel(Vardiya.ONGOING_ID);
             AlarmActivity.closeAll();
         }
-        else if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a) || "android.intent.action.TIME_SET".equals(a)
+        else if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a) || "android.intent.action.TIME_SET".equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)
                 || "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(a)) {
             Vardiya.schedule(c);
             Vardiya.updateWidgets(c);

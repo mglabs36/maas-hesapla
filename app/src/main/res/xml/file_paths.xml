@@ -2,5 +2,6 @@
 <paths>
     <cache-path name="pdf" path="pdf/" />
     <cache-path name="share" path="share/" />
+    <cache-path name="guncelleme" path="guncelleme/" />
     <cache-path name="kamera" path="kamera/" />
 </paths>

@@ -381,6 +381,56 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> js("window.__onOcr&&window.__onOcr({ok:false,err:" + msg + "})"));
     }
 
+    // ----- Güncelleme: indir, izin iste, Android'in kurulum ekranını aç -----
+    private boolean indiriyor = false;
+    private boolean izinBekliyor = false;
+
+    private void guncelle() {
+        if (indiriyor) return;
+        indiriyor = true;
+        setKeepOn(true);
+        new Thread(() -> {
+            String err = null;
+            try {
+                Guncelleme.indir(getApplicationContext(), (y) -> runOnUiThread(() -> js("window.__onUpdProg&&window.__onUpdProg(" + y + ")")));
+            } catch (Exception e) { err = e.getMessage() == null || e instanceof java.io.IOException ? "bağlantı kurulamadı" : e.getMessage(); }
+            final String fe = err;
+            runOnUiThread(() -> {
+                indiriyor = false;
+                setKeepOn(false);
+                if (isFinishing() || isDestroyed()) return;
+                if (fe != null) { js("window.__onUpdErr&&window.__onUpdErr(" + JSONObject.quote(fe) + ")"); return; }
+                js("window.__onUpdProg&&window.__onUpdProg(101)");
+                kur();
+            });
+        }).start();
+    }
+
+    private void kur() {
+        File f = Guncelleme.dosya(this);
+        if (!f.exists()) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            izinBekliyor = true;
+            toast("“Bu kaynağa izin ver”i aç, sonra geri dön");
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
+            catch (Exception e) { izinBekliyor = false; }
+        }
+        try {
+            Uri u = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) { js("window.__onUpdErr&&window.__onUpdErr('kurulum ekranı açılamadı')"); }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!izinBekliyor) return;
+        izinBekliyor = false;
+        if (getPackageManager().canRequestPackageInstalls()) kur();
+        else js("window.__onUpdErr&&window.__onUpdErr('kurulum izni verilmedi')");
+    }
+
     private void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
@@ -589,10 +639,22 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ----- Uygulama içi güncelleme -----
+        @JavascriptInterface
+        public void updateCheck() {
+            new Thread(() -> {
+                final String o = Guncelleme.denetle();
+                runOnUiThread(() -> js("window.__onUpdate&&window.__onUpdate(" + o + ")"));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void updateInstall() { runOnUiThread(MainActivity.this::guncelle); }
+
         // ----- Vardiyalarım -----
         @JavascriptInterface
         public String caps() {
-            return "{\"ocr\":true,\"notif\":true,\"alarm\":\"android\",\"widget\":true,\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"tess\":true}";
+            return "{\"ocr\":true,\"notif\":true,\"alarm\":\"android\",\"widget\":true,\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"tess\":true,\"update\":true,\"cam\":true}";
         }
 
         // Temizlenmiş görüntüyü Tesseract ile oku (aynı anda en çok 3 iş)

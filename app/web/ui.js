@@ -1074,8 +1074,8 @@ function WEBAPP(core, BOOT, ROLES) {
     return h + `<p class="foot">Her ay, o ayda geçerli olan ücretle hesaplanır. Son 15 değişiklik tutulur.</p>`;
   }
 
-  // ================= UYGULAMA İÇİ GÜNCELLEME (iPhone, Ad Hoc) =================
-  // Telefon kurulum sayfasından yalnız son sürüm numarasını okur; yeni sürüm varsa haber verilir, "Güncelle" Apple'ın kurulumunu başlatır
+  // ================= UYGULAMA İÇİ GÜNCELLEME (iPhone Ad Hoc ve Android) =================
+  // Telefon kurulum sayfasından yalnız son sürüm numarasını okur; yeni sürüm varsa haber verilir, "Güncelle" telefonun kendi kurulumunu başlatır
   const canUpd = () => !!(N && typeof N.updateCheck === 'function' && (() => { try { return JSON.parse(nat('caps') || '{}').update; } catch (e) { return false; } })());
   let upd = null, updT = 0, updAsk = false;
   const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
@@ -1181,7 +1181,7 @@ function WEBAPP(core, BOOT, ROLES) {
       'Başka her şey için “Hey Siri, vardiyam soru sor” de ve sorunu söyle: “Bu ay kaç gece var”, “Yarın kimlerle çalışıyorum”, “Bayramda çalışıyor muyum”.',
       'Siri anlamazsa Ayarlar → <b>Siri</b> sayfasındaki dört adımı bir kez yap.',
     ] }] : []),
-    { icon: 'upload', c: 'teal', t: 'Yedekleme ve yeni telefon', s: 'iCloud ve yedek dosyası', steps: [
+    { icon: 'upload', c: 'teal', t: 'Yedekleme ve yeni telefon', s: cloudOn() ? 'iCloud ve yedek dosyası' : 'Yedek dosyası ve geri yükleme', steps: [
       ...(cloudOn() ? ['Kayıtların iCloud’a kendiliğinden yedeklenir. Yeni telefonda aynı Apple hesabıyla uygulamayı açınca geri yüklemek isteyip istemediğin sorulur.', 'İstersen ayrıca dosyaya da yedek alabilirsin.'] : ['Kayıtların yalnızca bu telefonda durur. Uygulamayı kaldırırsan ya da telefonu sıfırlarsan silinir.']),
       'Ayarlar → <b>Dosyaya yedekle</b>’ye dokun. <b>Dosya olarak kaydet</b>’i seçersen yedek dosyasını (örn. Maas_Hesaplama_Yedek_2026-12-06.json) telefonunda istediğin klasöre ya da Google Drive’a kaydedersin. <b>Paylaş</b> ile dosyayı WhatsApp ya da e-postayla kendine de gönderebilirsin.',
       'Yeni telefonda uygulamayı kurduktan sonra Ayarlar → <b>Dosyadan geri yükle</b> → “Yedek dosyasını seç” ile bu dosyayı aç. Kayıtların, ayarların ve ücret geçmişin geri gelir.',
@@ -1784,6 +1784,14 @@ function WEBAPP(core, BOOT, ROLES) {
     updCheck() { snack('Denetleniyor…', null, null, 'info'); updCheck(true); },
     async updGo() {
       nat('updateInstall');
+      if (isAndroid) {
+        const yaz = (t, y) => { const e = document.getElementById('upd_t'), b = document.getElementById('upd_b'); if (e) e.textContent = t; if (b && y >= 0) b.style.width = `${y}%`; };
+        window.__onUpdProg = (y) => (y > 100 ? yaz('İndirildi. Açılan Android ekranında “Güncelle”ye bas.', 100) : yaz(`İndiriliyor… %${y}`, y));
+        window.__onUpdErr = (m) => { const t = `Güncellenemedi: ${m}`; yaz(t, 0); snack(t, null, null, 'info'); };
+        await sheet({ icon: 'reset', color: 'blue', title: 'Güncelleme', text: 'Kayıtların ve ayarların silinmez. Android ilk seferde bu uygulamadan yüklemeye izin vermeni isteyebilir.',
+          content: '<div class="upd-p"><i id="upd_b"></i></div><p class="foot" id="upd_t">İndiriliyor…</p>', actions: [{ t: 'Tamam', v: 1, primary: true }] });
+        return;
+      }
       await sheet({ icon: 'reset', color: 'blue', title: 'Güncelleme başlıyor', text: 'Birazdan iPhone “Yükle” diye soracak, Yükle’ye bas ve ana ekrana dön. Simge dolunca uygulamayı yeniden aç. Kayıtların silinmez.', actions: [{ t: 'Tamam', v: 1, primary: true }] });
     },
     async backupRemSet() {
