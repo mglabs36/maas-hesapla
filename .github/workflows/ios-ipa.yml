@@ -18,8 +18,8 @@ on:
       makine:
         description: "Derleme makinesi (biri doluysa ötekini seç)"
         type: choice
-        default: xcode-27
-        options: [xcode-27, macos-15-intel, macos-15]
+        default: macos-26-intel
+        options: [macos-26-intel, xcode-27, macos-15-intel, macos-15]
 
 permissions:
   contents: write
@@ -43,7 +43,7 @@ jobs:
 
   build-ipa:
     needs: [okuma, apple]
-    runs-on: ${{ inputs.makine || 'xcode-27' }}
+    runs-on: ${{ inputs.makine || 'macos-26-intel' }}
     steps:
       # Yeni depoda sayaç 1'den başladı; sürümler 1.0.41'in devamı olsun
       - name: Sürüm numarası
