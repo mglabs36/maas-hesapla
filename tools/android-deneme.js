@@ -65,10 +65,10 @@ const ustte = () => sh('dumpsys activity activities | grep -E "topResumedActivit
   cek('12-alarm-acik'); const st = ustte(); yaz('  üstteki ekran: ' + st.slice(-90)); bak('ekran açıkken alarm çalıyor', caliyor() || /AlarmActivity/.test(st));
   if (!/AlarmActivity/.test(st)) { sh('cmd statusbar expand-notifications'); await w(1200); cek('13-alarm-bildirimi'); sh('cmd statusbar collapse'); }
   // bildirime dokununca alarm ekranı açılır, kaydırınca susar
-  if (!/AlarmActivity/.test(st)) { sh(`input tap ${B[0] / 2} ${Math.round(B[1] * 0.08)}`); await w(2500); }
+  if (!/AlarmActivity/.test(st)) { sh('cmd statusbar expand-notifications'); await w(1500); sh(`input tap ${Math.round(B[0] * 0.4)} ${Math.round(B[1] * 0.285)}`); await w(3000); }
   if (/AlarmActivity/.test(ustte())) { const y = Math.round(ALT(47 + 48 + 36)), dp = +sh('wm density').match(/(\d+)\D*$/)[1] / 160; sh(`input swipe ${Math.round(60 * dp)} ${y} ${Math.round(B[0] - 30 * dp)} ${y} 600`); await w(2500); cek('13-kapatildi'); bak('kaydırınca alarm kapanır', !caliyor() && !/AlarmActivity/.test(ustte())); } else yaz('  (bildirimden alarm ekranı açılamadı, kaydırma denenmedi)');
   // telefon yeniden başlayınca alarmlar geri kurulur
-  await ac(); await kur(3600, 'a'); await w(2000); sh(`am force-stop ${PK}`); await w(1500); const say = () => +sh(`dumpsys alarm | grep -cE "ALARM_CLOCK|type=RTC_WAKEUP|RTC_WAKEUP" || true`) && /vardiya:|VARDIYA_FIRE/.test(sh('dumpsys alarm')); const once = say();
+  await ac(); await kur(3600, 'a'); await w(2000); sh(`am force-stop ${PK}`); await w(1500); const say = () => +sh(`dumpsys alarm | grep -cE "Alarm[{][^}]*${PK}" || true`); const once = say();
   try { adb('root'); await w(4000); adb('wait-for-device'); sh(`am broadcast -a android.intent.action.BOOT_COMPLETED -f 0x20 -n ${PK}/.VardiyaReceiver >/dev/null`); await w(4000); bak('yeniden başlayınca alarm geri kurulur', !once && say(), `önce ${once}`); } catch (e) { yaz('  yeniden başlatma denenemedi: ' + e.message); }
   sh(`am broadcast -n ${PK}/.VardiyaReceiver -a ${PK}.VARDIYA_STOP >/dev/null || true`); sh(`am force-stop ${PK}`);
 
