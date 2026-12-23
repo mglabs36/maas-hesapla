@@ -3,6 +3,7 @@ name: APK derle
 on:
   push:
     branches: [main]
+    paths: ['app/**', 'kaynak/**', 'tools/make.js', 'tools/android-imza.sh', '*.gradle', 'gradle*/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -15,6 +16,8 @@ jobs:
   build:
     needs: okuma
     runs-on: ubuntu-latest
+    env:
+      ANDROID_SIGNING: ${{ secrets.ANDROID_SIGNING }}
     steps:
       # Yeni depoda sayaç 1'den başladı; sürümler 1.0.67'nin devamı olsun (yoksa telefon güncellemeyi kabul etmez)
       - name: Sürüm numarası
@@ -32,23 +35,29 @@ jobs:
       - name: Uygulama sayfasını üret
         run: node tools/make.js kaynak/Maas_Hesapla.js app/src/main/assets/index.html
 
+      # Anahtar GitHub'da yoksa APK imzasız çıkar ve yayınlanmaz; imza dışarıda atılıp sürüm elle eklenir
       - name: İmza anahtarı
-        env:
-          ANDROID_SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        if: env.ANDROID_SIGNING != ''
         run: bash tools/android-imza.sh
 
       - name: APK derle
-        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace
-
-      - name: APK'yı adlandır
-        run: cp app/build/outputs/apk/release/app-release.apk MaasHesapla.apk
+        run: |
+          chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p paket
+          cp app/build/outputs/apk/release/*.apk paket/
+          node -e 'const fs=require("fs");fs.writeFileSync("paket/surum.json",JSON.stringify({v:"1.0."+process.env.SURUM_NO,not:fs.readFileSync("app/YENILIKLER.txt","utf8").trim()}))'
+          cp "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)lib/apksigner.jar" paket/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MaasHesapla-apk
-          path: MaasHesapla.apk
+          name: android-paket
+          path: paket
+          compression-level: 0
 
       - name: Sürüm olarak yayınla
+        if: env.ANDROID_SIGNING != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$SURUM_NO" MaasHesapla.apk --target "$GITHUB_SHA" --title "Maaş Hesapla 1.0.$SURUM_NO" --notes "Android sürümü" --latest
+        run: |
+          cp paket/app-release.apk MaasHesapla.apk
+          gh release create "v1.0.$SURUM_NO" MaasHesapla.apk paket/surum.json --target "$GITHUB_SHA" --title "MG Security PRO Android 1.0.$SURUM_NO" --notes "Android sürümü" --latest

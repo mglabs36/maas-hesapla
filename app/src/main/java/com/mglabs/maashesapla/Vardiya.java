@@ -31,6 +31,7 @@ public final class Vardiya {
     static final String ACT_FIRE = "com.mglabs.maashesapla.VARDIYA_FIRE";
     static final String ACT_STOP = "com.mglabs.maashesapla.VARDIYA_STOP";
     static final String ACT_SNOOZE = "com.mglabs.maashesapla.VARDIYA_SNOOZE";
+    static final String ACT_WIDGET = "com.mglabs.maashesapla.VARDIYA_WIDGET";
     static final String CH_LIVE = "vardiya_alarm_live";
     static final int ONGOING_ID = 777001;
 
@@ -100,6 +101,7 @@ public final class Vardiya {
         i.putExtra("sound", n.optString("sound", "default"));
         i.putExtra("vol", n.optInt("vol", 100));
         i.putExtra("team", n.optString("team", ""));
+        i.putExtra("teamT", n.optString("teamT", ""));
         i.putExtra("ramp", n.optBoolean("ramp", false));
         i.putExtra("vib", n.optBoolean("vib", true));
         return i;
@@ -113,16 +115,15 @@ public final class Vardiya {
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Alarmı kur: tam ekran alarm + 3 sn sonra yedek bildirim (ekran açılamazsa çalsın) */
-    static void setAlarm(Context c, long at, Intent data, int reqA, int reqB) {
+    /** Alarmı kur: telefonun çalar saati olarak kaydedilir; zamanı gelince alarm servisi çalar ve tam ekran alarm açılır */
+    static void setAlarm(Context c, long at, Intent data, int req) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        Intent bi = new Intent(c, VardiyaReceiver.class).setAction(ACT_FIRE).putExtras(data).setData(Uri.parse("vardiya://b/" + reqB));
-        PendingIntent backup = PendingIntent.getBroadcast(c, reqB, bi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent bi = new Intent(c, VardiyaReceiver.class).setAction(ACT_FIRE).putExtras(data).setData(Uri.parse("vardiya://b/" + req)).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        PendingIntent x = PendingIntent.getBroadcast(c, req, bi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (canExact(c)) {
-            PendingIntent screen = alarmScreen(c, reqA, data);
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, screen), screen);
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 3000, backup);
-        } else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, backup);
+            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("tab", "shift");
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, PendingIntent.getActivity(c, 9, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)), x);
+        } else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, x);
     }
 
     private static PendingIntent pi(Context c, int req, JSONObject n, boolean alarm) {
@@ -130,6 +131,9 @@ public final class Vardiya {
         i.putExtra("id", n.optString("id"));
         i.putExtra("title", n.optString("title", "Vardiya"));
         i.putExtra("body", n.optString("body", ""));
+        i.putExtra("sub", n.optString("sub", ""));
+        i.putExtra("code", n.optString("code", ""));
+        i.putExtra("color", n.optString("color", ""));
         i.putExtra("alarm", alarm);
         i.putExtra("snooze", n.optInt("snooze", 0));
         i.putExtra("sound", n.optString("sound", "default"));
@@ -184,17 +188,37 @@ public final class Vardiya {
                 PendingIntent x = pi(c, 1000 + k, n, false);
                 if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, x); else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, x);
             }
-            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            PendingIntent show = PendingIntent.getActivity(c, 9, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             for (int k = 0; k < na; k++) {
                 JSONObject n = as.getJSONObject(k);
                 long at = n.optLong("at", 0);
                 if (at <= now) continue;
-                setAlarm(c, at, extras(new Intent(), n, true), 5000 + k, 6000 + k);
+                setAlarm(c, at, extras(new Intent(), n, true), 6000 + k);
             }
             count = Math.max(nn, na);
         } catch (Exception ignored) { }
         p.edit().putInt("count", count).apply();
+    }
+
+    /** Plandaki renk adı (gündüz, gece, izin…) ya da #rrggbb; tanınmazsa verilen renk */
+    static int renk(String c, int yoksa) {
+        if (c == null) return yoksa;
+        switch (c) {
+            case "day": return 0xFFF2D28B;
+            case "night": return 0xFFB9C1EC;
+            case "mid": return 0xFFA9DAD2;
+            case "leave": return 0xFFB4DFC0;
+            case "sick": return 0xFFF0B9B6;
+            case "unpaid": return 0xFFF2C6A6;
+            case "h24": return 0xFFF0BE93;
+            default:
+        }
+        try { if (c.startsWith("#")) return Color.parseColor(c); } catch (Exception ignored) { }
+        return yoksa;
+    }
+
+    static String ekipBaslik(Intent in) {
+        String t = in.getStringExtra("teamT");
+        return t == null || t.isEmpty() ? "Çalışacağın ekip" : t;
     }
 
     static Bitmap badge(String code, String color) {
@@ -203,7 +227,7 @@ public final class Vardiya {
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         int col = Color.parseColor("#46699C");
-        try { if (color != null && color.startsWith("#")) col = Color.parseColor(color); } catch (Exception ignored) { }
+        col = renk(color, col);
         p.setColor(col);
         cv.drawCircle(S / 2f, S / 2f, S / 2f, p);
         p.setColor(Color.parseColor("#1B1B1B"));
@@ -216,18 +240,23 @@ public final class Vardiya {
         return b;
     }
 
-    /** Alarm ekranı açıkken: sessiz, kalıcı bildirim (Ertele / Kapat) */
+    
     static void markDone(Context c, String id) {
         if (id == null) return;
-        prefs(c).edit().putLong("done_" + id, System.currentTimeMillis()).apply();
+        SharedPreferences.Editor e = prefs(c).edit();
+        // eski kapatma kayıtları birikmesin
+        for (java.util.Map.Entry<String, ?> x : prefs(c).getAll().entrySet())
+            if (x.getKey().startsWith("done_") && x.getValue() instanceof Long && System.currentTimeMillis() - (Long) x.getValue() > 86400000L) e.remove(x.getKey());
+        e.putLong("done_" + id, System.currentTimeMillis()).apply();
     }
     static boolean isDone(Context c, String id) {
         long t = prefs(c).getLong("done_" + id, 0);
         return t > 0 && System.currentTimeMillis() - t < 10 * 60 * 1000L;
     }
 
-    static void ongoing(Context c, Intent in, int nid) {
+    static Notification canli(Context c, Intent in) {
         channels(c);
+        int nid = (in.getStringExtra("id") == null ? "x" : in.getStringExtra("id")).hashCode();
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH_LIVE) : new Notification.Builder(c);
         PendingIntent screen = alarmScreen(c, 4999, in);
         b.setSmallIcon(R.drawable.ic_mono).setContentTitle(in.getStringExtra("title")).setContentText(in.getStringExtra("body"))
@@ -241,13 +270,17 @@ public final class Vardiya {
             Intent sn = new Intent(c, VardiyaReceiver.class).setAction(ACT_SNOOZE).putExtras(in).putExtra("nid", nid).setData(Uri.parse("vardiya://so/" + nid));
             b.addAction(new Notification.Action.Builder(null, "Ertele (" + sz + " dk)", PendingIntent.getBroadcast(c, ONGOING_ID + 1, sn, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
         }
-        try { c.getSystemService(NotificationManager.class).notify(ONGOING_ID, b.build()); } catch (SecurityException ignored) { }
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return b.build();
     }
 
     static void fire(Context c, Intent in) {
         channels(c);
         boolean alarm = in.getBooleanExtra("alarm", false);
-        if (alarm && in.getStringExtra("id") != null && (in.getStringExtra("id").equals(AlarmRinger.activeId) || isDone(c, in.getStringExtra("id")))) return; // ekran zaten çalıyor ya da kapatıldı
+        if (alarm && in.getStringExtra("id") != null && (in.getStringExtra("id").equals(AlarmRinger.activeId) || isDone(c, in.getStringExtra("id")))) return; // zaten çalıyor ya da kapatıldı
+        if (alarm) {
+            try { AlarmService.baslat(c, in); return; } catch (Exception ignored) { /* servis açılamazsa aşağıdaki sesli bildirim çalar */ }
+        }
         String title = in.getStringExtra("title");
         String body = in.getStringExtra("body");
         int nid = (in.getStringExtra("id") == null ? "x" : in.getStringExtra("id")).hashCode();
@@ -259,7 +292,7 @@ public final class Vardiya {
         b.setSmallIcon(R.drawable.ic_mono).setContentTitle(title).setContentText(sub != null && !sub.isEmpty() ? sub : body).setAutoCancel(true).setContentIntent(pOpen)
                 .setCategory(alarm ? Notification.CATEGORY_ALARM : Notification.CATEGORY_REMINDER)
                 .setStyle(new Notification.BigTextStyle().setBigContentTitle(title).bigText((sub != null && !sub.isEmpty() ? sub + "\n" : "") + (body == null ? "" : body)
-                        + (in.getStringExtra("team") != null && !in.getStringExtra("team").isEmpty() ? "\nÇalışacağın ekip: " + in.getStringExtra("team") : "")))
+                        + (in.getStringExtra("team") != null && !in.getStringExtra("team").isEmpty() ? "\n" + ekipBaslik(in) + ": " + in.getStringExtra("team") : "")))
                 .setVisibility(Notification.VISIBILITY_PUBLIC).setColor(Color.parseColor("#46699C")).setShowWhen(true);
         if (in.getStringExtra("code") != null && !in.getStringExtra("code").isEmpty()) b.setLargeIcon(badge(in.getStringExtra("code"), in.getStringExtra("color")));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX);
@@ -302,13 +335,23 @@ public final class Vardiya {
         d.putExtra("id", (id == null ? "x" : id) + "z" + (System.currentTimeMillis() / 1000));
         d.putExtra("body", "Ertelendi · " + mins + " dk · " + (in.getStringExtra("body") == null ? "" : in.getStringExtra("body")));
         int r = 7000 + (Math.abs((id == null ? "x" : id).hashCode()) & 0x3ff);
-        setAlarm(c, at, d, r, r + 1100);
+        setAlarm(c, at, d, r + 1100);
         AlarmActivity.closeAll();
     }
 
     static void updateWidgets(Context c) {
-        AppWidgetManager wm = AppWidgetManager.getInstance(c);
-        int[] ids = wm.getAppWidgetIds(new ComponentName(c, VardiyaWidget.class));
-        if (ids.length > 0) VardiyaWidget.update(c, wm, ids);
+        try {
+            AppWidgetManager wm = AppWidgetManager.getInstance(c);
+            if (wm == null) return;
+            int[] ids = wm.getAppWidgetIds(new ComponentName(c, VardiyaWidget.class));
+            if (ids.length > 0) VardiyaWidget.update(c, wm, ids);
+        } catch (Exception ignored) { }
+    }
+
+    /** Vardiya başlayınca, bitince ve gece yarısı widget kendini yeniler */
+    static void widgetAt(Context c, long at) {
+        Intent i = new Intent(c, VardiyaReceiver.class).setAction(ACT_WIDGET);
+        PendingIntent x = PendingIntent.getBroadcast(c, 8, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try { c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, at, x); } catch (Exception ignored) { }
     }
 }

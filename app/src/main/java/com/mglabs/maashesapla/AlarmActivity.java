@@ -69,8 +69,10 @@ public class AlarmActivity extends Activity {
         // yedek bildirim (ses kanaldan çalıyorsa) kapatılır; ses buradan çalar
         int nid = (id == null ? "x" : id).hashCode();
         try { getSystemService(NotificationManager.class).cancel(nid); } catch (Exception ignored) { }
-        AlarmRinger.start(this, id, in.getStringExtra("sound"), in.getIntExtra("vol", 100), in.getBooleanExtra("ramp", false), in.getBooleanExtra("vib", true));
-        Vardiya.ongoing(this, in, nid);
+        if (id == null || !id.equals(AlarmRinger.activeId)) {
+            try { AlarmService.baslat(this, in); }
+            catch (Exception e) { AlarmRinger.start(this, id, in.getStringExtra("sound"), in.getIntExtra("vol", 100), in.getBooleanExtra("ramp", false), in.getBooleanExtra("vib", true)); }
+        }
         build(in);
     }
 
@@ -89,7 +91,7 @@ public class AlarmActivity extends Activity {
         String title = in.getStringExtra("title"), body = in.getStringExtra("body"), code = in.getStringExtra("code");
         String col = in.getStringExtra("color");
         int accent = Color.parseColor("#E8A33D");
-        try { if (col != null && col.startsWith("#")) accent = Color.parseColor(col); } catch (Exception ignored) { }
+        accent = Vardiya.renk(col, accent);
         int snooze = in.getIntExtra("snooze", 0);
 
         FrameLayout root = new FrameLayout(this);
@@ -139,7 +141,7 @@ public class AlarmActivity extends Activity {
             bb.setCornerRadius(dp(20));
             bb.setColor(Color.parseColor("#1FFFFFFF"));
             box.setBackground(bb);
-            TextView tl = tv("BUGÜN ÇALIŞACAĞIN EKİP", 12, Color.parseColor("#9FB3D1"), true);
+            TextView tl = tv(Vardiya.ekipBaslik(in).toUpperCase(Locale.forLanguageTag("tr-TR")), 12, Color.parseColor("#9FB3D1"), true);
             tl.setLetterSpacing(0.14f);
             box.addView(tl);
             String[] names = team.split(",\\s*");
@@ -154,7 +156,13 @@ public class AlarmActivity extends Activity {
             lp.topMargin = dp(22);
             col1.addView(box, lp);
         }
-        root.addView(col1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        // küçük ekranda üst bölüm kaydırılır, düğmeler her zaman görünür
+        LinearLayout sayfa = new LinearLayout(this);
+        sayfa.setOrientation(LinearLayout.VERTICAL);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(col1);
+        sayfa.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
@@ -206,7 +214,8 @@ public class AlarmActivity extends Activity {
             return false;
         });
         bottom.addView(track, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)));
-        root.addView(bottom, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        sayfa.addView(bottom, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(sayfa, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         tick();
     }

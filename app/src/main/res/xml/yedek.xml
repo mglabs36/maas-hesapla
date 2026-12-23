@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google yedeği 25 MB ile sınırlı: çizelge fotoğrafları girerse kayıtlar da yedeklenmez -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="file" path="cizelgeler/" /></cloud-backup>
+    <device-transfer />
+</data-extraction-rules>

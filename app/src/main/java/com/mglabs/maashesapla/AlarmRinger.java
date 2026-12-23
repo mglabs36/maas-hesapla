@@ -31,7 +31,7 @@ final class AlarmRinger {
     static synchronized void start(Context c, String id, String sound, int volPct, boolean ramp) { start(c, id, sound, volPct, ramp, true); }
 
     static synchronized void start(Context c, String id, String sound, int volPct, boolean ramp, boolean vibOn) {
-        stop();
+        sustur();
         activeId = id;
         Context a = c.getApplicationContext();
         app = a;
@@ -87,10 +87,12 @@ final class AlarmRinger {
             }
         } catch (Exception ignored) { }
         // 10 dakika sonra kendiliğinden susar
-        H.postDelayed(AlarmRinger::stop, 10 * 60 * 1000L);
+        H.postDelayed(() -> { AlarmService.bitir(true); stop(); }, 10 * 60 * 1000L);
     }
 
-    static synchronized void stop() {
+    static synchronized void stop() { sustur(); AlarmService.bitir(false); }
+
+    private static void sustur() {
         H.removeCallbacksAndMessages(null);
         if (mp != null) { try { mp.stop(); } catch (Exception ignored) { } try { mp.release(); } catch (Exception ignored) { } mp = null; }
         if (vib != null) { try { vib.cancel(); } catch (Exception ignored) { } vib = null; }
