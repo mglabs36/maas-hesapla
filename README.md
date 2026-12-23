@@ -5,7 +5,7 @@ Scriptable (iPhone) sürümündeki maaş hesaplama uygulamasının Android sür�
 ## APK'yı indirme
 
 Her değişiklikten sonra GitHub uygulamayı kendisi derler (birkaç dakika sürer).
-Hazır APK, deponun sağındaki **Releases** bölümünde en üstteki sürümde: `MaasHesapla.apk`.
+Hazır APK, deponun sağındaki **Releases** bölümünde en üstteki sürümde: `MG-Security-PRO.apk`.
 
 ## iPhone (IPA)
 

@@ -66,7 +66,7 @@ final class Guncelleme {
         File f = dosya(c), t = new File(f.getPath() + ".tmp"), d = f.getParentFile();
         if (d != null && !d.exists() && !d.mkdirs()) throw new Exception("klasör oluşturulamadı");
         f.delete();
-        HttpURLConnection h = ac(KOK + "MaasHesapla.apk");
+        HttpURLConnection h = ac(KOK + "MG-Security-PRO.apk");
         try (InputStream in = h.getInputStream(); FileOutputStream out = new FileOutputStream(t)) {
             long top = h.getContentLength(), al = 0;
             byte[] b = new byte[1 << 16];
