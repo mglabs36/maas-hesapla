@@ -1,0 +1,200 @@
+12-24 05:09:07.399   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=155, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:07.920   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +1s835ms
+12-24 05:09:08.313   519  2863 W InputManager-JNI: Input channel object '49e0e68 Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:09:13.481  6806  6960 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:09:19.248   519  1262 I ActivityManager: Force stopping com.mglabs.maashesapla appid=10145 user=0: from pid 7050
+12-24 05:09:19.250   519  1262 I ActivityManager: Killing 6806:com.mglabs.maashesapla/u0a145 (adj 0): stop com.mglabs.maashesapla due to from pid 7050
+12-24 05:09:19.256   519  1262 I ActivityManager: Killing 6833:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i6 (adj 0): isolated not needed
+12-24 05:09:19.257   519  1262 W ActivityTaskManager: Force removing ActivityRecord{96e444e u0 com.mglabs.maashesapla/.MainActivity t19 f}}: app died, no saved state
+12-24 05:09:19.265   519  1262 W InputManager-JNI: Input channel object '55dacb5 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:09:19.285   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=155, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:09:19.365   519  1109 V ActivityManager: Got obituary of 6806:com.mglabs.maashesapla
+12-24 05:09:19.402   519  2420 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 2000
+12-24 05:09:19.419   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=20 suggestType=3
+12-24 05:09:19.433   519   565 I ActivityManager: Start proc 7061:com.mglabs.maashesapla/u0a145 for pre-top-activity {com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity}
+12-24 05:09:19.776  7061  7061 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:09:20.184  7061  7083 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:09:20.184  7061  7083 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:09:20.355   519   565 I ActivityManager: Start proc 7092:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i7 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:09:20.476   519   839 D ConnectivityService: requestNetwork for uid/pid:10145/7061 activeRequest: null callbackRequest: 160 [NetworkRequest [ REQUEST id=161, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:09:20.508   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=161, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:20.508   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=161, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:20.508   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=161, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:20.993   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +1s590ms
+12-24 05:09:21.496   519   689 W InputManager-JNI: Input channel object 'c0bb04b Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:09:26.428  7061  7184 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:09:29.100   519  2168 I ActivityManager: Force stopping com.mglabs.maashesapla appid=10145 user=0: from pid 7197
+12-24 05:09:29.103   519  2168 I ActivityManager: Killing 7061:com.mglabs.maashesapla/u0a145 (adj 0): stop com.mglabs.maashesapla due to from pid 7197
+12-24 05:09:29.104   519  2168 I ActivityManager: Killing 7092:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i7 (adj 0): isolated not needed
+12-24 05:09:29.104   519  2168 W ActivityTaskManager: Force removing ActivityRecord{8db7e36 u0 com.mglabs.maashesapla/.MainActivity t20 f}}: app died, no saved state
+12-24 05:09:29.107   519  2168 W InputManager-JNI: Input channel object 'e6febe1 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:09:29.132   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=161, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:09:29.184   519  1537 V ActivityManager: Got obituary of 7061:com.mglabs.maashesapla
+12-24 05:09:29.234   519  2168 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 2000
+12-24 05:09:29.300   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=21 suggestType=3
+12-24 05:09:29.303   519   565 I ActivityManager: Start proc 7215:com.mglabs.maashesapla/u0a145 for pre-top-activity {com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity}
+12-24 05:09:30.007  7215  7215 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:09:30.253  7215  7244 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:09:30.265  7215  7244 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:09:30.360   519   565 I ActivityManager: Start proc 7254:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i8 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:09:30.436   519  2284 D ConnectivityService: requestNetwork for uid/pid:10145/7215 activeRequest: null callbackRequest: 163 [NetworkRequest [ REQUEST id=164, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:09:30.437   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=164, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:30.437   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=164, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:30.438   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=164, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:30.474   519   565 I ActivityManager: Start proc 7289:com.google.android.webview:webview_service/u0a109 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-24 05:09:31.066   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +1s832ms
+12-24 05:09:31.530   519  1598 W InputManager-JNI: Input channel object 'daf437e Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:09:37.169  7215  7370 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:09:38.900   519   839 I ActivityManager: Force stopping com.mglabs.maashesapla appid=10145 user=0: from pid 7381
+12-24 05:09:38.900   519   839 I ActivityManager: Killing 7215:com.mglabs.maashesapla/u0a145 (adj 0): stop com.mglabs.maashesapla due to from pid 7381
+12-24 05:09:38.902   519   839 I ActivityManager: Killing 7254:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i8 (adj 0): isolated not needed
+12-24 05:09:38.903   519   839 W ActivityTaskManager: Force removing ActivityRecord{e49200e u0 com.mglabs.maashesapla/.MainActivity t21 f}}: app died, no saved state
+12-24 05:09:38.905   519   839 W InputManager-JNI: Input channel object '81c83b9 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:09:38.961   519   839 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 2000
+12-24 05:09:38.961   519  1537 V ActivityManager: Got obituary of 7215:com.mglabs.maashesapla
+12-24 05:09:38.968   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=164, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:09:39.000   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=22 suggestType=3
+12-24 05:09:39.030   519   565 I ActivityManager: Start proc 7392:com.mglabs.maashesapla/u0a145 for pre-top-activity {com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity}
+12-24 05:09:39.451  7392  7392 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:09:39.937  7392  7418 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:09:39.937  7392  7418 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:09:40.181   519   565 I ActivityManager: Start proc 7422:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i9 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:09:40.273   519  1706 D ConnectivityService: requestNetwork for uid/pid:10145/7392 activeRequest: null callbackRequest: 166 [NetworkRequest [ REQUEST id=167, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:09:40.274   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=167, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:40.274   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=167, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:40.274   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=167, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:09:40.685   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +1s721ms
+12-24 05:09:41.216   519  2688 W InputManager-JNI: Input channel object 'a1125b8 Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:09:45.786  7392  7491 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:09:57.674   519   550 I ActivityManager: Killing 7392:com.mglabs.maashesapla/u0a145 (adj 700): kill background
+12-24 05:09:57.676   519   550 I ActivityManager: Killing 7422:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i9 (adj 0): isolated not needed
+12-24 05:09:57.680   519   563 W UsageStatsService: Unexpected activity event reported! (com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity event : 23 instanceId : 214178849)
+12-24 05:09:57.699   519  1835 I WindowManager: WIN DEATH: Window{bdaaf9b u0 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity}
+12-24 05:09:57.700   519  1835 W InputManager-JNI: Input channel object 'bdaaf9b com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:09:57.700   519  2863 V ActivityManager: Got obituary of 7392:com.mglabs.maashesapla
+12-24 05:09:57.701   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=167, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:10:15.279   519   565 I ActivityManager: Start proc 7598:com.mglabs.maashesapla/u0a145 for broadcast {com.mglabs.maashesapla/com.mglabs.maashesapla.VardiyaReceiver}
+12-24 05:10:15.397  7598  7598 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:10:15.446   752   752 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.mglabs.maashesapla|755947543|null|10145
+12-24 05:10:15.447   752   752 W NotifBindPipeline: Row is not set so pipeline will not run. notif = 0|com.mglabs.maashesapla|755947543|null|10145
+12-24 05:10:15.447   752   857 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.mglabs.maashesapla
+12-24 05:10:20.823  7598  7616 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:10:23.669   519  1835 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 2000
+12-24 05:10:23.673   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=22 suggestType=3
+12-24 05:10:24.055  7598  7665 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:10:24.055  7598  7665 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:10:24.196   519   565 I ActivityManager: Start proc 7685:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i10 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:10:24.290   519   550 D ConnectivityService: requestNetwork for uid/pid:10145/7598 activeRequest: null callbackRequest: 170 [NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:10:24.317   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:10:24.317   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:10:24.317   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:10:25.249   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +1s569ms
+12-24 05:10:25.660   519   839 W InputManager-JNI: Input channel object '817f009 Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:10:36.485   519  1109 I ActivityManager: Killing 7598:com.mglabs.maashesapla/u0a145 (adj 700): kill background
+12-24 05:10:36.492   519  1109 I ActivityManager: Killing 7685:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i10 (adj 0): isolated not needed
+12-24 05:10:36.494   519   563 W UsageStatsService: Unexpected activity event reported! (com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity event : 23 instanceId : 214178849)
+12-24 05:10:36.566   519  2168 V ActivityManager: Got obituary of 7598:com.mglabs.maashesapla
+12-24 05:10:36.567   519  2172 I WindowManager: WIN DEATH: Window{15b4a82 u0 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity}
+12-24 05:10:36.567   519  2172 W InputManager-JNI: Input channel object '15b4a82 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:10:36.567   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:10:47.659   752   752 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.mglabs.maashesapla|755947543|null|10145
+12-24 05:10:59.741   519   565 I ActivityManager: Start proc 7783:com.mglabs.maashesapla/u0a145 for broadcast {com.mglabs.maashesapla/com.mglabs.maashesapla.VardiyaReceiver}
+12-24 05:10:59.903  7783  7783 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:10:59.924   519  1794 I ActivityManager: Background started FGS: Allowed [callingPackage: com.mglabs.maashesapla; callingUid: 10145; uidState: RCVR; intent: Intent { cmp=com.mglabs.maashesapla/.AlarmService (has extras) }; code:ALARM_MANAGER_WHILE_IDLE; tempAllowListReason:<broadcast:u0a145:com.mglabs.maashesapla.VARDIYA_FIRE,reason:,reasonCode:ALARM_MANAGER_WHILE_IDLE,duration:10000,callingUid:10145>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null]
+12-24 05:10:59.955   519  1794 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.mglabs.maashesapla/.AlarmService
+12-24 05:10:59.961   752   752 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.mglabs.maashesapla|777001|null|10145
+12-24 05:10:59.962   752   752 D InterruptionStateProvider: FullScreenIntent: Device is not interactive: 0|com.mglabs.maashesapla|777001|null|10145
+12-24 05:10:59.965   519  2161 I ActivityTaskManager: START u0 {dat=vardiya://act/4999 flg=0x10840000 cmp=com.mglabs.maashesapla/.AlarmActivity (has extras)} from uid 10145
+12-24 05:10:59.986   752   752 D InterruptionStateProvider: No alerting: recent fullscreen: 0|com.mglabs.maashesapla|777001|null|10145
+12-24 05:10:59.987   752   857 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.mglabs.maashesapla
+12-24 05:11:00.004   519   564 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.USER_PRESENT flg=0x24200010 } to com.android.chrome/org.chromium.chrome.browser.sharing.click_to_call.ClickToCallMessageHandler$PhoneUnlockedReceiver
+12-24 05:11:00.999   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.AlarmActivity: +1s33ms
+12-24 05:11:05.517  7783  7854 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:11:08.020   752   857 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.mglabs.maashesapla
+12-24 05:11:08.038   519  1794 W ActivityTaskManager: Duplicate finish request for r=ActivityRecord{3e79729 u0 com.mglabs.maashesapla/.AlarmActivity t23 f}}
+12-24 05:11:08.996   519  1978 W InputManager-JNI: Input channel object '46ba104 com.mglabs.maashesapla/com.mglabs.maashesapla.AlarmActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:11:11.645   519  2172 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 2000
+12-24 05:11:11.647   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=22 suggestType=3
+12-24 05:11:11.753  7783  7953 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:11:11.755  7783  7953 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:11:11.805   519   565 I ActivityManager: Start proc 7957:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i11 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:11:12.014   519   606 D ConnectivityService: requestNetwork for uid/pid:10145/7783 activeRequest: null callbackRequest: 174 [NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:11:12.060   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:11:12.060   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:11:12.060   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:11:12.546   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +900ms
+12-24 05:11:13.041   519   550 W InputManager-JNI: Input channel object '24ada7c Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:11:24.006   519   550 I ActivityManager: Killing 7783:com.mglabs.maashesapla/u0a145 (adj 700): kill background
+12-24 05:11:24.007   519   550 I ActivityManager: Killing 7957:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i11 (adj 0): isolated not needed
+12-24 05:11:24.012   519   563 W UsageStatsService: Unexpected activity event reported! (com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity event : 23 instanceId : 214178849)
+12-24 05:11:24.029   519  2172 V ActivityManager: Got obituary of 7783:com.mglabs.maashesapla
+12-24 05:11:24.030   519   606 I WindowManager: WIN DEATH: Window{29743a4 u0 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity}
+12-24 05:11:24.030   519   606 W InputManager-JNI: Input channel object '29743a4 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:11:24.032   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:11:47.316   519   565 I ActivityManager: Start proc 8038:com.mglabs.maashesapla/u0a145 for broadcast {com.mglabs.maashesapla/com.mglabs.maashesapla.VardiyaReceiver}
+12-24 05:11:47.420  8038  8038 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:11:47.440   519   830 I ActivityManager: Background started FGS: Allowed [callingPackage: com.mglabs.maashesapla; callingUid: 10145; uidState: RCVR; intent: Intent { cmp=com.mglabs.maashesapla/.AlarmService (has extras) }; code:ALARM_MANAGER_WHILE_IDLE; tempAllowListReason:<broadcast:u0a145:com.mglabs.maashesapla.VARDIYA_FIRE,reason:,reasonCode:ALARM_MANAGER_WHILE_IDLE,duration:10000,callingUid:10145>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null]
+12-24 05:11:47.466   519   830 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.mglabs.maashesapla/.AlarmService
+12-24 05:11:47.471   752   752 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.mglabs.maashesapla|777001|null|10145
+12-24 05:11:47.472   752   752 D InterruptionStateProvider: No FullScreenIntent: Expected to HUN: 0|com.mglabs.maashesapla|777001|null|10145
+12-24 05:11:47.472   752   752 W NotifBindPipeline: Row is not set so pipeline will not run. notif = 0|com.mglabs.maashesapla|777001|null|10145
+12-24 05:11:47.472   752   857 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.mglabs.maashesapla
+12-24 05:11:52.801  8038  8073 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:11:59.566   519   830 I ActivityTaskManager: START u0 {dat=vardiya://act/4999 flg=0x10840000 cmp=com.mglabs.maashesapla/.AlarmActivity (has extras)} from uid 10145
+12-24 05:11:59.573   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0000 task=24 suggestType=3
+12-24 05:12:01.334   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.AlarmActivity: +1s764ms
+12-24 05:12:01.795   519  1706 W InputManager-JNI: Input channel object '290f08b Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:12:03.317   752   857 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.mglabs.maashesapla
+12-24 05:12:04.028   519  2420 W InputManager-JNI: Input channel object 'cf23bb9 com.mglabs.maashesapla/com.mglabs.maashesapla.AlarmActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:12:06.327   519  2420 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 2000
+12-24 05:12:06.329   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=22 suggestType=3
+12-24 05:12:06.517  8038  8186 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:12:06.517  8038  8186 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:12:06.641   519  1077 D ConnectivityService: requestNetwork for uid/pid:10145/8038 activeRequest: null callbackRequest: 177 [NetworkRequest [ REQUEST id=178, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:12:06.654   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=178, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:12:06.654   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=178, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:12:06.654   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=178, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:12:06.659   519   565 I ActivityManager: Start proc 8207:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i12 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:12:07.039   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +709ms
+12-24 05:12:07.481   519  2420 W InputManager-JNI: Input channel object '9034c2a Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:12:14.758   519  2168 I ActivityManager: Force stopping com.mglabs.maashesapla appid=10145 user=0: from pid 8252
+12-24 05:12:14.759   519  2168 I ActivityManager: Killing 8038:com.mglabs.maashesapla/u0a145 (adj 0): stop com.mglabs.maashesapla due to from pid 8252
+12-24 05:12:14.759   519  2168 I ActivityManager: Killing 8207:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a145i12 (adj 0): isolated not needed
+12-24 05:12:14.761   519  2168 W ActivityTaskManager: Force removing ActivityRecord{1c9afa3 u0 com.mglabs.maashesapla/.MainActivity t22 f}}: app died, no saved state
+12-24 05:12:14.763   519  2168 W InputManager-JNI: Input channel object '9af163 com.mglabs.maashesapla/com.mglabs.maashesapla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:12:14.829   519   830 V ActivityManager: Got obituary of 8038:com.mglabs.maashesapla
+12-24 05:12:14.836   519   703 D ConnectivityService: releasing NetworkRequest [ REQUEST id=178, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ] (release request)
+12-24 05:12:14.884   752   857 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.mglabs.maashesapla
+12-24 05:12:21.663   519   565 I ActivityManager: Start proc 8285:com.mglabs.maashesapla/u0a145 for broadcast {com.mglabs.maashesapla/com.mglabs.maashesapla.VardiyaReceiver}
+12-24 05:12:21.774  8285  8285 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:12:25.871   519   606 I ActivityManager: Force stopping com.mglabs.maashesapla appid=10145 user=0: from pid 8316
+12-24 05:12:25.872   519   606 I ActivityManager: Killing 8285:com.mglabs.maashesapla/u0a145 (adj 905): stop com.mglabs.maashesapla due to from pid 8316
+12-24 05:12:25.881   519  1109 V ActivityManager: Got obituary of 8285:com.mglabs.maashesapla
+12-24 05:12:25.918   519  1978 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.DenemeActivity} from uid 0
+12-24 05:12:25.923   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=25 suggestType=1
+12-24 05:12:25.965   519   565 I ActivityManager: Start proc 8329:com.mglabs.maashesapla/u0a145 for pre-top-activity {com.mglabs.maashesapla/com.mglabs.maashesapla.DenemeActivity}
+12-24 05:12:26.539  8329  8329 V GraphicsEnvironment: ANGLE Developer option for 'com.mglabs.maashesapla' set to: 'default'
+12-24 05:12:27.136   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.DenemeActivity: +1s216ms
+12-24 05:12:27.620   519  1978 W InputManager-JNI: Input channel object 'dcee3d4 Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:12:30.215   519  1911 W InputManager-JNI: Input channel object 'dd68546 com.mglabs.maashesapla/com.mglabs.maashesapla.DenemeActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:12:30.236   519  2168 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.DenemeActivity} from uid 0
+12-24 05:12:31.091   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.DenemeActivity: +728ms
+12-24 05:12:31.118   519   557 I WindowManager: Screen frozen for +1s170ms due to Window{51ad24c u0 com.mglabs.maashesapla/com.mglabs.maashesapla.DenemeActivity}
+12-24 05:12:32.377  8329  8421 D ProfileInstaller: Installing profile for com.mglabs.maashesapla
+12-24 05:12:33.871   519  1706 W InputManager-JNI: Input channel object '51ad24c com.mglabs.maashesapla/com.mglabs.maashesapla.DenemeActivity (client)' was disposed without first being removed with the input manager!
+12-24 05:12:33.884   519  1706 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 0
+12-24 05:12:33.887   519  1706 I ActivityTaskManager: Add Task{9bcea02 #26 type=standard A=10145:com.mglabs.maashesapla U=0 visible=false mode=fullscreen translucent=true sz=1} to hidden list because adding Task{e4c99a5 #27 type=standard A=10145:com.mglabs.maashesapla U=0 visible=true mode=fullscreen translucent=true sz=1}
+12-24 05:12:33.910   752   820 D StartingSurfaceDrawer: addSplashScreen com.mglabs.maashesapla theme=7f0e0006 task=27 suggestType=1
+12-24 05:12:34.017  8329  8445 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed_new"
+12-24 05:12:34.017  8329  8445 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.mglabs.maashesapla/app_webview/variations_seed"
+12-24 05:12:34.115   519   565 I ActivityManager: Start proc 8455:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i13 for  {com.mglabs.maashesapla/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 05:12:34.235   519  1109 D ConnectivityService: requestNetwork for uid/pid:10145/8329 activeRequest: null callbackRequest: 181 [NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]] callback flags: 0 priority: 2147483647
+12-24 05:12:34.240   519   696 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:12:34.243   519   696 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:12:34.243   519   696 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.mglabs.maashesapla] ]
+12-24 05:12:34.697   519   553 I ActivityTaskManager: Displayed com.mglabs.maashesapla/.MainActivity: +811ms
+12-24 05:12:35.181   519  1911 W InputManager-JNI: Input channel object '225e234 Splash Screen com.mglabs.maashesapla (client)' was disposed without first being removed with the input manager!
+12-24 05:13:15.599   519  1262 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 0
+12-24 05:13:20.740   519  1262 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.mglabs.maashesapla/.MainActivity} from uid 0
+12-24 05:17:10.411   519  2688 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=content://com.mglabs.maashesapla.files/guncelleme/MG-Security-PRO.apk typ=application/vnd.android.package-archive flg=0x10000001 cmp=com.google.android.packageinstaller/com.android.packageinstaller.InstallStart} from uid 10145
+12-24 05:17:10.512   519  2688 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=content://com.mglabs.maashesapla.files/guncelleme/MG-Security-PRO.apk typ=application/vnd.android.package-archive flg=0x2000001 cmp=com.google.android.packageinstaller/com.android.packageinstaller.InstallStaging (has extras)} from uid 10058

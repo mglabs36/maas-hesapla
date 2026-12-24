@@ -1,0 +1,21 @@
+Android 12 · WebView  · Physical size: 1080x2400
+TAMAM veri yeniden açılınca duruyor 
+HATA  geri tuşu alt sayfayı kapatır 
+TAMAM bildirim geldi android.title=String (Yarın gündüz vardiyan var) android.text=String (24 Aralık Perşembe · 07:00–19:00)
+  kurulu alarm: 18
+TAMAM kilitli ekranda alarm ekranı mResumedActivity: ActivityRecord{3e79729 u0 com.mglabs.maashesapla/.AlarmActivity t23}
+TAMAM kilitli ekranda ses 
+TAMAM ertele alarmı susturur 
+TAMAM ertelenen alarm kurulu 
+  üstteki ekran: ctivityRecord{122ccf0 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t11}
+TAMAM ekran açıkken alarm çalıyor 
+TAMAM kaydırınca alarm kapanır 
+TAMAM yeniden başlayınca alarm geri kurulur önce 0
+TAMAM klasöre yedek yazıldı true true {"ad":"Documents","gun":"Thu Dec 24 2026","at":"2026-12-24T05:12:52.846Z"}
+TAMAM kurulu sayı yazıyor Telefonda 5 bildirim ve 5 alarm kurulu
+  okuma 226 sn: {"ok":true,"words":1109,"ay":"2026-5","ekip":19}
+TAMAM çizelgede kendi satırım doğru okundu 31/31
+  güncelleme yanıtı: {"ok":true,"v":"1.0.87","not":"Kurulum dosyasının adı artık MG-Security-PRO.apk. Uygulamada başka değişiklik yok."}
+TAMAM güncelleme indi, kurulum ekranı açıldı google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity t28} [100,101]
+TAMAM çökme yok 
+SONUÇ: 1 hata
