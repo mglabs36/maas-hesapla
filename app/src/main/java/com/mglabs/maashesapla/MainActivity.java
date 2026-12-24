@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private Uri cameraUri;
     private boolean pickOnly = false;
     private static final int REQ_SOUND = 46;
+    private static final int REQ_KLASOR = 47;
+    private static final java.util.concurrent.ExecutorService YEDEK = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     private static final String BACK_JS = "(function(){try{return !!(window.__back&&window.__back());}catch(e){return false;}})()";
     private static final String FLUSH_JS = "(function(){try{window.__flush&&window.__flush();}catch(e){}})()";
@@ -275,6 +277,15 @@ public class MainActivity extends Activity {
             }
             if (src == null) { js("window.__onOcr&&window.__onOcr({ok:false,err:'cancel'})"); return; }
             recognize(src);
+        } else if (requestCode == REQ_KLASOR) {
+            if (uri == null) return;
+            YEDEK.execute(() -> {
+                String t;
+                try { t = Yedek.sec(getApplicationContext(), uri).toString(); }
+                catch (Exception e) { t = "{\"ok\":false,\"err\":\"Bu klasöre yazma izni alınamadı. Başka bir klasör seç.\"}"; }
+                final String o = t;
+                runOnUiThread(() -> js("window.__onKlasor&&window.__onKlasor(" + o + ")"));
+            });
         } else if (requestCode == REQ_SOUND) {
             if (resultCode != RESULT_OK || data == null) return;
             Uri u = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
@@ -379,6 +390,49 @@ public class MainActivity extends Activity {
     private void ocrError(Throwable e) {
         final String msg = JSONObject.quote("Fotoğraf okunamadı: " + (e instanceof OutOfMemoryError ? "telefonun boş belleği yetmedi, açık uygulamaları kapatıp yeniden dene" : e.getMessage() == null ? "bilinmeyen hata" : e.getMessage()));
         runOnUiThread(() -> js("window.__onOcr&&window.__onOcr({ok:false,err:" + msg + "})"));
+    }
+
+    // ----- Bildirim ve alarmın gerçek durumu -----
+    private static String otoMarka() {
+        String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(java.util.Locale.ROOT);
+        String[][] l = {{"xiaomi", "Xiaomi"}, {"redmi", "Redmi"}, {"poco", "Poco"}, {"oppo", "Oppo"}, {"realme", "Realme"}, {"oneplus", "OnePlus"}, {"vivo", "Vivo"}, {"huawei", "Huawei"}, {"honor", "Honor"}, {"tecno", "Tecno"}, {"infinix", "Infinix"}};
+        for (String[] x : l) if (m.contains(x[0])) return x[1];
+        return "";
+    }
+
+    private String durum() {
+        android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+        boolean n = nm.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+        String err = Vardiya.canExact(this) ? "" : "Alarmlar geç çalabilir. Dokun, “Alarmlar ve hatırlatıcılar” iznini aç.";
+        if (err.isEmpty() && Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) err = "Alarm kilit ekranında tam ekran açılmaz. Dokun, “Tam ekran bildirimler” iznini aç.";
+        try {
+            return new JSONObject().put("auth", n ? "authorized" : "denied").put("alarmErr", err).put("notifs", Vardiya.kuruluN).put("alarms", Vardiya.kuruluA)
+                    .put("pil", getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).put("oto", otoMarka()).toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    private boolean ac(Intent i) {
+        try { startActivity(i); return true; } catch (Exception e) { return false; }
+    }
+
+    private void ayarAc(String k) {
+        Uri u = Uri.parse("package:" + getPackageName());
+        Intent uyg = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u);
+        if ("a".equals(k)) {
+            if (!Vardiya.canExact(this) && Build.VERSION.SDK_INT >= 31 && ac(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, u))) return;
+            if (Build.VERSION.SDK_INT >= 34 && ac(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, u))) return;
+        } else if ("pil".equals(k)) {
+            if (ac(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, u)) || ac(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
+        } else if ("oto".equals(k)) {
+            // üreticilerin otomatik başlatma ekranları; bulunamazsa uygulamanın ayar sayfası açılır
+            String[][] l = {{"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                    {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                    {"com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                    {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                    {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"}};
+            for (String[] x : l) if (ac(new Intent().setClassName(x[0], x[1]))) return;
+        } else if (Build.VERSION.SDK_INT >= 26 && ac(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))) return;
+        ac(uyg);
     }
 
     // ----- Güncelleme: indir, izin iste, Android'in kurulum ekranını aç -----
@@ -654,7 +708,7 @@ public class MainActivity extends Activity {
         // ----- Vardiyalarım -----
         @JavascriptInterface
         public String caps() {
-            return "{\"ocr\":true,\"notif\":true,\"alarm\":\"android\",\"widget\":true,\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"tess\":true,\"update\":true,\"cam\":true}";
+            return "{\"ocr\":true,\"notif\":true,\"alarm\":\"android\",\"widget\":true,\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"tess\":true,\"update\":true,\"cam\":true,\"klasor\":true}";
         }
 
         // Temizlenmiş görüntüyü Tesseract ile oku (aynı anda en çok 3 iş)
@@ -797,15 +851,50 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void vardiyaSync(final String json) {
-            Vardiya.sync(getApplicationContext(), json);
-            boolean notifOk = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-            notifOk = notifOk && getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
-            String err = Vardiya.canExact(MainActivity.this) ? "" : "Tam zamanında çalması için Ayarlar › Uygulamalar › MG Security PRO › Alarmlar ve hatırlatıcılar iznini aç.";
-            if (err.isEmpty() && Build.VERSION.SDK_INT >= 34 && !getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent())
-                err = "Alarmın kilit ekranında tam ekran açılması için “Tam ekran bildirimler” iznini aç (Alarm iznini iste düğmesi seni oraya götürür).";
-            final String out = "{\"auth\":\"" + (notifOk ? "authorized" : "denied") + "\",\"alarmErr\":" + JSONObject.quote(err) + "}";
-            runOnUiThread(() -> js("window.__vardiyaSynced&&window.__vardiyaSynced(" + out + ")"));
+            Vardiya.sync(getApplicationContext(), json, () -> {
+                final String out = durum();
+                runOnUiThread(() -> js("window.__vardiyaSynced&&window.__vardiyaSynced(" + out + ")"));
+            });
         }
+
+        // Eksik iznin ayar ekranı: n bildirim, a alarm, pil pil kısıtlaması, oto otomatik başlatma
+        @JavascriptInterface
+        public void ayarAc(final String k) { runOnUiThread(() -> MainActivity.this.ayarAc(k)); }
+
+        // ----- Klasöre otomatik yedek -----
+        @JavascriptInterface
+        public void klasorSec() {
+            runOnUiThread(() -> {
+                try {
+                    // Belgeler klasöründe açılır (İndirilenler'e ve ana dizine Android izin vermez)
+                    Uri ilk = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents");
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, ilk).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), REQ_KLASOR);
+                } catch (Exception e) { js("window.__onKlasor&&window.__onKlasor({ok:false,err:'Bu telefonda klasör seçme ekranı yok.'})"); }
+            });
+        }
+
+        @JavascriptInterface
+        public void klasorYaz(final String json) {
+            YEDEK.execute(() -> {
+                boolean ok = false;
+                try { Yedek.kaydet(getApplicationContext(), json); ok = true; } catch (Exception ignored) { }
+                final boolean o = ok;
+                runOnUiThread(() -> js("window.__onKlasorYazildi&&window.__onKlasorYazildi({ok:" + o + "})"));
+            });
+        }
+
+        @JavascriptInterface
+        public void klasorOku() {
+            YEDEK.execute(() -> {
+                String t = "null";
+                try { t = JSONObject.quote(Yedek.getir(getApplicationContext())); } catch (Exception ignored) { }
+                final String o = t;
+                runOnUiThread(() -> js("window.__onCloudData&&window.__onCloudData(" + o + ")"));
+            });
+        }
+
+        @JavascriptInterface
+        public void klasorKapat() { YEDEK.execute(() -> Yedek.kapat(getApplicationContext())); }
 
         // ----- Çizelge fotoğrafı: dosyalar/cizelgeler/YYYY-MM.jpg -----
         private File photoFile(String ym) {

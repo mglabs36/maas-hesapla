@@ -931,7 +931,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // Aylık yedek hatırlatması: seçilen günde bildirim gelir; o ay yedek alındıysa gelmez
   function backupRem() {
     const b = st.backupRem || {};
-    return { on: b.on != null ? b.on !== false : !(cloudOn() && db.cloudAt), day: b.day >= 1 && b.day <= 28 ? b.day : 1, at: /^\d{1,2}:\d{2}$/.test(b.at || '') ? b.at : '20:00', last: db.lastBackup || null };
+    return { on: b.on != null ? b.on !== false : !((cloudOn() && db.cloudAt) || (db.klasor && db.klasor.at && !db.klasor.err)), day: b.day >= 1 && b.day <= 28 ? b.day : 1, at: /^\d{1,2}:\d{2}$/.test(b.at || '') ? b.at : '20:00', last: db.lastBackup || null };
   }
   // ----- iCloud yedeği (yalnız iPhone): her değişiklikten sonra kendiliğinden alınır -----
   // İki yedek durur: son hali ve en az bir hafta önceki hali. Başka kurulumdan kalan yedeğin üzerine yazmadan önce o da saklanır (Bulut.swift).
@@ -980,6 +980,33 @@ function WEBAPP(core, BOOT, ROLES) {
   };
   let cloudWant = null;
   window.__onCloudData = (t) => { if (t) A.applyBackup(t, true); else snack('Yedek okunamadı', null, null, 'info'); };
+  // ----- Klasöre otomatik yedek (Android): seçilen klasöre her değişiklikten sonra ve her gün yazılır -----
+  // İki dosya durur: son hali ve en az bir hafta önceki hali (Yedek.java)
+  const klasorOn = () => !!(CAPS.klasor && N && typeof N.klasorYaz === 'function');
+  let klTm = 0, klSent = 0, klElle = false;
+  const klasorT = () => { const k = db.klasor; return !k ? 'Kapalı · klasör seçince her gün kendiliğinden alınır' : k.err ? k.err : k.at ? `${k.ad} · son yedek ${whenT(k.at)}` : `${k.ad} · hazırlanıyor`; };
+  function klasorPush(elle) {
+    clearTimeout(klTm); klTm = 0;
+    if (!klasorOn() || !db.klasor || !hasData() || (!elle && klSent === db.updatedAt)) return;
+    klSent = db.updatedAt; klElle = !!elle; db.klasor.gun = new Date().toDateString();
+    nat('klasorYaz', A.backupJson());
+  }
+  window.__onKlasor = async (r) => { // klasör seçildi
+    const o = typeof r === 'string' ? JSON.parse(r) : r;
+    if (!o || !o.ok) { if (o && o.err) alertS('Klasör seçilemedi', o.err, 'info', 'red'); return; }
+    db.klasor = { ad: o.ad || 'Seçilen klasör' }; post({ t: 'save', db }); rerenderKeep();
+    if (hasData()) { klSent = 0; klasorPush(true); }
+    else if (o.var && (await confirmS('Bu klasörde yedeğin var', 'Yedekteki maaş ve vardiya kayıtların bu telefona yüklensin mi?', 'Geri yükle', false, 'download'))) nat('klasorOku');
+  };
+  window.__onKlasorYazildi = (r) => {
+    const o = typeof r === 'string' ? JSON.parse(r) : r, ilk = db.klasor && !db.klasor.at;
+    if (!db.klasor) return;
+    if (o.ok) { db.klasor.at = new Date().toISOString(); delete db.klasor.err; } else { db.klasor.err = 'Klasöre yazılamadı · dokunup yeniden seç'; klSent = 0; }
+    post({ t: 'save', db });
+    if (ilk && VD) VD.sync();
+    if (klElle) { klElle = false; snack(o.ok ? `Yedek alındı · ${timeTR(db.klasor.at)}` : 'Klasöre yazılamadı', null, null, o.ok ? 'check' : 'info'); }
+    cloudRow();
+  };
   const canNotify = () => !!(N && typeof N.vardiyaSync === 'function');
   function backupDone() { db.lastBackup = new Date().toISOString(); persist(); if (VD) VD.sync(); rerenderKeep(); }
   const lastBackupT = () => (db.lastBackup ? `Son yedek: ${dateTR(db.lastBackup)}` : 'Henüz yedek alınmadı');
@@ -1002,6 +1029,7 @@ function WEBAPP(core, BOOT, ROLES) {
         + row({ icon: 'reset', color: 'red', title: 'Varsayılanlara dön', sub: 'Ücretler ve kurallar sıfırlanır', act: 'A.resetSettings()', cls: 'danger' }), false) + `</div>`
       + secH('Yedek') + card(
         cloudOn() ? row({ icon: 'cloud', color: 'blue', title: 'iCloud yedeği', sub: cloudT(), act: 'A.cloudMenu()' }) : '',
+        klasorOn() ? row({ icon: 'cloud', color: db.klasor && db.klasor.err ? 'red' : 'blue', title: 'Otomatik yedek', sub: klasorT(), act: 'A.klasorMenu()' }) : '',
         row({ icon: 'upload', color: 'teal', title: 'Dosyaya yedekle', sub: db.lastBackup ? `Son: ${dateTR(db.lastBackup)}` : '', act: 'A.backup()' }),
         row({ icon: 'download', color: 'blue', title: 'Dosyadan geri yükle', act: 'A.restore()' }),
         canNotify() ? row({ icon: 'schedule', color: 'gold', title: 'Yedek hatırlatması', act: 'A.backupRemSet()', trail: `<span class="val">${br.on ? `Ayın ${br.day}. günü` : 'Kapalı'}</span>` }) : '')
@@ -1106,6 +1134,7 @@ function WEBAPP(core, BOOT, ROLES) {
       + `<div class="about"><img class="about-logo" src="logo.png" alt="MG Security PRO logosu"><h2>MG Security PRO</h2><span>Güvenlik Personeli Maaş ve Vardiya Yönetimi</span><span>by MGLabs · Sürüm ${esc(ver || '1.0')}</span></div>`
       + card(row({ icon: 'code', color: 'blue', title: 'Geliştirici', sub: 'Mahsun GÜNEŞ · MGLabs' }),
         row({ icon: 'info', color: 'gray', title: 'Sürüm', sub: ver || '1.0' }),
+        CAPS.bitis ? row({ icon: 'schedule', color: 'gray', title: 'Kurulum izni', sub: `${dateTR(new Date(CAPS.bitis).toISOString())} tarihine kadar; bitmeden önce hatırlatılır` }) : '',
         row({ icon: 'shield', color: 'green', title: 'Gizlilik', sub: canUpd() ? 'Verilerin yalnızca bu telefonda saklanır, hiçbir bilgi dışarı gönderilmez. İnternet yalnızca yeni sürüm var mı diye bakmak için kullanılır.' : 'Verilerin yalnızca bu telefonda saklanır. Uygulama internete bağlanmaz, hiçbir bilgi dışarı gönderilmez.' }),
         row({ icon: 'book', color: 'gold', title: 'Nasıl kullanılır?', sub: 'Adım adım kullanım rehberi', act: "A.push('guide')" }),
         row({ icon: 'reset', color: 'purple', title: 'Tanıtımı yeniden göster', sub: 'İlk açılıştaki tanıtım ekranları', act: 'A.showOnb()' }))
@@ -1808,6 +1837,17 @@ function WEBAPP(core, BOOT, ROLES) {
       if (st.backupRem.on) { window.__vardiyaPerm = (ok) => { window.__vardiyaPerm = null; if (ok === false || ok === 'false') alertS('Bildirim izni yok', 'Hatırlatmanın gelebilmesi için telefonun Ayarlar › Bildirimler bölümünden MG Security PRO’ya izin ver.', 'info', 'red'); else if (VD) VD.sync(); }; nat('notifPerm'); }
       if (VD) VD.sync(); rerenderKeep(); snack('Kaydedildi');
     },
+    async klasorMenu() {
+      const k = db.klasor;
+      if (!k || k.err) {
+        if (await confirmS('Otomatik yedek', 'Telefonunda bir klasör seç (örneğin Belgeler içinde yeni bir klasör). Kayıtların her gün ve her değişiklikten sonra oraya kendiliğinden yazılır. Uygulamayı silsen de dosya kalır; telefonun bozulursa diye ara sıra bir kopyasını Drive’a at.', 'Klasör seç', false, 'cloud')) nat('klasorSec');
+        return;
+      }
+      const o = await pickS({ title: 'Otomatik yedek', options: [{ v: 1, t: 'Şimdi yedekle' }, { v: 2, t: 'Başka klasör seç' }, { v: 3, t: 'Otomatik yedeği kapat' }] });
+      if (o === 1) { if (!hasData()) snack('Yedeklenecek kayıt yok', null, null, 'info'); else { klSent = 0; klasorPush(true); } }
+      else if (o === 2) nat('klasorSec');
+      else if (o === 3) { nat('klasorKapat'); delete db.klasor; post({ t: 'save', db }); if (VD) VD.sync(); rerenderKeep(); snack('Otomatik yedek kapatıldı', null, null, 'info'); }
+    },
     async cloudMenu() {
       const l = await new Promise((ok) => { cloudWant = ok; nat('cloudList'); setTimeout(() => { if (cloudWant === ok) { cloudWant = null; ok([]); } }, 3000); });
       const r = await sheet({ icon: 'cloud', color: 'blue', title: 'iCloud yedeği', text: 'Her gün ve her değişiklikten sonra kendiliğinden alınır; değişen bir şey yoksa eskisi kalır. Çizelge fotoğrafları yedeğe girmez.',
@@ -1935,6 +1975,7 @@ function WEBAPP(core, BOOT, ROLES) {
     try {
       VD = window.__VARDIYA({
         backupRem: () => backupRem(),
+        shiftOpen: () => ui.tab === 'shift' || (ui.stacks[ui.tab] || []).some((x) => /^v_/.test(x.v || x[0] || x)),
         C: window.__CIZELGE, esc, ic, tile, row, topBar, secH, card, btn, iconBtn, sheet, confirmS, alertS, textS, pickS, numberS, snack, haptic, nat, N, AYLAR, r2, tl, num, parseNum, field, CANCEL, monthS, KEYS_DOWN,
         db, persist, saveDraft: () => saveDraft(), st: () => st, calc: () => calc, stFor, menu, draftOf: (y, m) => (calc.year === y && calc.month === m ? calc : db.drafts[mKey(y, m)] || null), totals,
         newCalcFor: (y, m) => ({ label: `${AYLAR[m - 1]} ${y}`, year: y, month: m, days: daysInMonth(y, m), shifts: 0, izin: 0, bayram: 0, ucretsiz: 0, ekfm: 0, ekList: [], kesSaat: 0, kesList: [], actual: null, fmManual: null, hasU: false }),
@@ -1985,5 +2026,13 @@ function WEBAPP(core, BOOT, ROLES) {
     if (hasData()) setTimeout(() => { cloudSent = -1; cloudPush(); }, 6000);
     else for (const t of [1200, 5000, 12000]) setTimeout(() => { if (!hasData() && !cloudAsked && !cloudWant) nat('cloudList'); }, t);
   }
+  if (klasorOn()) {
+    onSave = () => { if (!db.klasor) return; clearTimeout(klTm); klTm = setTimeout(klasorPush, 4000); };
+    document.addEventListener('visibilitychange', () => { if (!db.klasor) return; if (document.hidden) { if (klTm) klasorPush(); } else if (db.klasor.gun !== new Date().toDateString()) { klSent = 0; klasorPush(); } });
+    setTimeout(() => { if (db.klasor && !db.klasor.err) { klSent = 0; klasorPush(); } }, 6000);
+  }
+  // iPhone: kurulum izni bitmeden 30 gün önce, günde bir kez
+  const kalanGun = CAPS.bitis ? Math.ceil((CAPS.bitis - Date.now()) / 86400000) : 999;
+  if (kalanGun <= 30 && st.bitisGun !== new Date().toDateString()) setTimeout(() => { if (document.querySelector('.sheet') || onb) return; st.bitisGun = new Date().toDateString(); saveSettings(); alertS(`Kurulum iznin ${kalanGun > 0 ? `${kalanGun} gün sonra` : 'bugün'} bitiyor`, `${dateTR(new Date(CAPS.bitis).toISOString())} tarihinden sonra bu sürüm açılmaz. Yeni sürüm çıkınca uygulamanın içinden güncelle; bir de dosyaya yedek al.`, 'info', 'gold'); }, 4000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; setTimeout(() => updCheck(false), 800); if (syncRates()) { saveSettings(); if (!document.querySelector('.sheet')) rerenderKeep(); } });
 }

@@ -60,8 +60,16 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
     static let sounds: [(String, String)] = [("default", "iPhone alarm sesi"), ("siren", "Siren (en yüksek)"), ("klasik", "Klasik (yüksek)"), ("zil", "Zil (yüksek)"), ("dijital", "Dijital"), ("can", "Çan"), ("melodi", "Melodi"), ("yumusak", "Yumuşak")]
     static var capsJSON: String {
         let s = sounds.map { "{\"id\":\"\($0.0)\",\"t\":\"\($0.1)\"}" }.joined(separator: ",")
-        return "{\"ocr\":true,\"notif\":true,\"alarm\":\"\(alarmKind)\",\"widget\":true,\"siri\":true,\"update\":\(Guncelleme.acik),\"cloud\":\(Bulut.acik),\"cam\":true,\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"sounds\":[\(s)]}"
+        return "{\"ocr\":true,\"notif\":true,\"alarm\":\"\(alarmKind)\",\"widget\":true,\"siri\":true,\"update\":\(Guncelleme.acik),\"cloud\":\(Bulut.acik),\"cam\":true,\"bitis\":\(izinBitisi),\"ics\":true,\"cells\":true,\"crop\":true,\"gallery\":true,\"sounds\":[\(s)]}"
     }
+    /// Kurulum izninin (imza profili) bitişi, ms; okunamazsa 0
+    static let izinBitisi: Int64 = {
+        guard let u = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let d = try? Data(contentsOf: u),
+              let a = d.range(of: Data("<?xml".utf8)), let z = d.range(of: Data("</plist>".utf8), in: a.lowerBound..<d.endIndex),
+              let p = try? PropertyListSerialization.propertyList(from: d.subdata(in: a.lowerBound..<z.upperBound), format: nil) as? [String: Any],
+              let t = p["ExpirationDate"] as? Date else { return 0 }
+        return Int64(t.timeIntervalSince1970 * 1000)
+    }()
     private var pickOnly = false
     private var player: AVAudioPlayerLike?
 
@@ -362,6 +370,11 @@ final class VardiyaNative: NSObject, PHPickerViewControllerDelegate, UIImagePick
         }
         #endif
         notifPermission()
+    }
+
+    /// iPhone Ayarları'nda uygulamanın sayfası (bildirim ve alarm izinleri)
+    func openSettings() {
+        DispatchQueue.main.async { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
     }
 
     // ----- Plan: bildirimler, alarmlar, widget ve Siri verisi -----

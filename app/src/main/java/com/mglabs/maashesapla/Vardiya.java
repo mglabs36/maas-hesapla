@@ -148,13 +148,20 @@ public final class Vardiya {
 
     // Sayfadan gelen planı kaydet ve tüm bildirim / alarmları yeniden kur
     private static final java.util.concurrent.ExecutorService WORK = java.util.concurrent.Executors.newSingleThreadExecutor();
-    static void sync(Context c, String json) {
+    static void sync(Context c, String json, Runnable bitince) {
         prefs(c).edit().putString("plan", json).apply();
         // yüzlerce alarmı kurmak sayfayı bekletmesin
-        WORK.execute(() -> { try { schedule(c); updateWidgets(c); } catch (Throwable ignored) { } });
+        WORK.execute(() -> {
+            try { schedule(c); updateWidgets(c); } catch (Throwable ignored) { }
+            if (bitince != null) bitince.run();
+        });
     }
 
+    /** Son kurulumda telefona gerçekten verilen bildirim ve alarm sayısı */
+    static volatile int kuruluN = 0, kuruluA = 0;
+
     static synchronized void schedule(Context c) {
+        kuruluN = 0; kuruluA = 0;
         channels(c);
         AlarmManager am = c.getSystemService(AlarmManager.class);
         SharedPreferences p = prefs(c);
@@ -187,12 +194,14 @@ public final class Vardiya {
                 if (at <= now) continue;
                 PendingIntent x = pi(c, 1000 + k, n, false);
                 if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, x); else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, x);
+                kuruluN++;
             }
             for (int k = 0; k < na; k++) {
                 JSONObject n = as.getJSONObject(k);
                 long at = n.optLong("at", 0);
                 if (at <= now) continue;
                 setAlarm(c, at, extras(new Intent(), n, true), 6000 + k);
+                kuruluA++;
             }
             count = Math.max(nn, na);
         } catch (Exception ignored) { }

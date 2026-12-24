@@ -56,6 +56,7 @@ struct AppWebView: UIViewRepresentable {
             cloudLoad: function (id) { post('cloudLoad', [String(id)]); },
             notifPerm: function () { post('notifPerm', []); },
             alarmPerm: function () { post('alarmPerm', []); },
+            ayarAc: function () { post('ayarAc', []); },
             openCalendar: function (name, text) { post('openCalendar', [String(name), String(text)]); },
             shareImage: function (name, b64) { post('shareImage', [String(name), String(b64)]); },
             pickImage: function (src) { post('pickImage', [String(src || 'library')]); },
@@ -146,6 +147,8 @@ struct AppWebView: UIViewRepresentable {
                 vardiya.deletePhoto(ym: args[0])
             case "vardiyaSync" where args.count >= 1:
                 vardiya.sync(args[0])
+            case "ayarAc":
+                vardiya.openSettings()
             case "siriSync" where args.count >= 1:
                 SiriMotor.kaydet(args[0])
                 if #available(iOS 16.0, *) { VardiyaKisayollari.updateAppShortcutParameters() }
