@@ -75,6 +75,16 @@ const ustte = () => sh('dumpsys activity activities | grep -E "topResumedActivit
   // widget
   for (const g of ['no', 'yes']) { sh(`cmd uimode night ${g}`); sh(`am start -W -n ${PK}/.DenemeActivity`); await w(1800); cek('14-widget-' + (g === 'yes' ? 'koyu' : 'acik')); sh('input keyevent 4'); await w(500); }
 
+  // klasöre otomatik yedek: gerçek klasör seçme ekranıyla
+  sh('mkdir -p /sdcard/Documents'); await ac(); await w(1500); await js('void Android.klasorSec()'); await w(4000);
+  const bas = async (re) => { for (let k = 0; k < 6; k++) { sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true'); const m = new RegExp(`text="(?:${re})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'i').exec(sh('cat /sdcard/u.xml || true')); if (m) { const q = m.slice(1).map(Number); sh(`input tap ${(q[0] + q[2]) >> 1} ${(q[1] + q[3]) >> 1}`); await w(2500); return true; } await w(1500); } return false; };
+  cek('17-klasor'); const k1 = await bas('use this folder'), k2 = await bas('allow'); await w(7000); cek('18-klasor-secildi');
+  let yd = null; try { yd = JSON.parse(sh('cat /sdcard/Documents/MG-Security-PRO-yedek.json')); } catch (e) { /* */ }
+  bak('klasöre yedek yazıldı', !!(yd && yd.app === 'maas-hesapla' && yd.vardiya), `${k1} ${k2} ${await js('JSON.stringify(__DB().klasor||null)')}`);
+  await js("(()=>{const d=__DB();d.settings.dnm=1;A.setTheme&&0;__VD.actions.vNotifOn(true)})()"); await w(8000);
+  // gerçek kurulu sayı ve izin uyarısı
+  await js("(()=>{const n=__VD.V().notif;n.on=true;n.alarmOn=true;__VD.sync();A.tab('set');A.push('v_notif')})()"); await w(3000); const metin = () => js("document.querySelector('#main,main,body').innerText"); bak('kurulu sayı yazıyor', /Telefonda \d+ bildirim ve [1-9]\d* alarm kurulu/.test(await metin()), ((await metin()).match(/Telefonda[^.]*/) || [''])[0]); await js('scrollTo(0,99999)'); await w(1500); cek('19-alarm-durumu');
+  sh(`pm revoke ${PK} android.permission.POST_NOTIFICATIONS || true`); sh(`cmd appops set ${PK} POST_NOTIFICATION ignore || true`); await w(1500); await ac(); await w(1500); await js("void A.tab('shift')"); await w(3000); cek('20-izin-kapali'); if (+sh('getprop ro.build.version.sdk') >= 33) bak('izin kapanınca uyarı çıkıyor', /Bildirim izni kapalı/.test(await metin())); sh(`cmd appops set ${PK} POST_NOTIFICATION allow || true`); sh(`pm grant ${PK} android.permission.POST_NOTIFICATIONS || true`);
   // çizelge fotoğrafı: telefonun gerçek yazı tanımasıyla
   sh('cmd uimode night no'); await ac(); await js(`void function(){window.__VD.V().name=${JSON.stringify(D.ad)};window.__vdbg=[];window.__bit=0;const f=window.__onOcr;window.__onOcr=(r)=>{window.__ocr=typeof r==='string'?JSON.parse(r):r;window.__bit=1;return f(r)};A.tab('shift')}()`);
   const T0 = Date.now(), b64 = fs.readFileSync(path.join(__dirname, 'okuma-testi/cizelge.jpg')).toString('base64'); await js(`window.__f=''`); for (let i = 0; i < b64.length; i += 200000) await js(`void(window.__f+=${JSON.stringify(b64.slice(i, i + 200000))})`); 

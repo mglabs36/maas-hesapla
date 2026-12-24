@@ -10,6 +10,7 @@
     <!-- Çalan alarmın sesi (çalar saat uygulamaları için ayrılmış ön plan servisi) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Uygulama içi güncelleme: sürüm denetimi, indirme ve kurulum ekranı -->

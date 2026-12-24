@@ -211,15 +211,34 @@ function VARDIYA(X) {
         notifs.push({ id: `e${nx.getFullYear()}${p2(nx.getMonth() + 1)}${p2(nx.getDate())}`, at: dt.getTime(), title: `Yarın: ${label(code)}`, body: def(code).kind === 'shift' ? (() => { const t = teamOn(nx.getFullYear(), nx.getMonth() + 1, nx.getDate()), l = t ? t.list.map((p) => p.n) : []; return l.length ? `Yarın çalışacağın ekip: ${l.slice(0, 8).join(', ')}${l.length > 8 ? ` ve ${l.length - 8} kişi daha` : ''}` : ''; })() : 'Yarın çalışmıyorsun' });
       }
     }
-    if (n.on && n.remind !== false) {
+    if ((n.on || n.alarmOn) && n.remind !== false) {
       for (let k = 0; k < 2; k++) {
         const dt = new Date(now.getFullYear(), now.getMonth() + k, n.remindDay || 25, 0, 0, 0); dt.setMinutes(C.hm(n.remindAt) || 600);
         const nx = new Date(dt.getFullYear(), dt.getMonth() + 1, 1);
         if (dt > now && !monthOf(nx.getFullYear(), nx.getMonth() + 1)) notifs.push({ id: `r${nx.getFullYear()}${p2(nx.getMonth() + 1)}`, at: dt.getTime(), title: `${AYLAR[nx.getMonth()]} çizelgesi eklenmedi`, body: 'Yeni ayın nöbet çizelgesinin fotoğrafını ekle; vardiyaların ve bildirimlerin kurulsun.' });
       }
     }
+    // çizelge bitmeden 2 gün önce ikinci hatırlatma: yeni ay hâlâ eklenmemişse
+    if ((n.on || n.alarmOn) && n.remind !== false) {
+      for (let k = 0; k < 2; k++) {
+        const a = new Date(now.getFullYear(), now.getMonth() + k, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+        if (!monthOf(a.getFullYear(), a.getMonth() + 1) || monthOf(b.getFullYear(), b.getMonth() + 1)) continue;
+        const son = list.filter((x) => x.y === a.getFullYear() && x.m === a.getMonth() + 1).pop();
+        if (!son) continue;
+        const dt = new Date(son.y, son.m - 1, son.d - 2, 0, 0, 0); dt.setMinutes(C.hm(n.remindAt) || 600);
+        if (dt <= now || (dt.getDate() === (n.remindDay || 25) && dt.getMonth() === a.getMonth())) continue;
+        notifs.push({ id: `s${b.getFullYear()}${p2(b.getMonth() + 1)}`, at: dt.getTime(), title: `${AYLAR[b.getMonth()]} çizelgesi hâlâ yok`, body: `Son vardiyan ${son.d} ${AYLAR[son.m - 1]}. Sonrası için ${n.alarmOn ? 'alarm' : 'bildirim'} kurulu değil; yeni çizelgeyi ekle.` });
+      }
+    }
+    // iPhone: kurulum izninin bitmesine 30 ve 7 gün kala (yeni sürüm kurulmazsa uygulama o gün açılmaz)
+    if (caps.bitis && (n.on || n.alarmOn)) {
+      for (const g of [30, 7]) {
+        const b = new Date(caps.bitis), dt = new Date(b.getFullYear(), b.getMonth(), b.getDate() - g, 12, 0, 0);
+        if (dt > now) notifs.push({ id: `z${g}`, at: dt.getTime(), title: 'Uygulamayı güncelle', body: `Kurulum izni ${b.getDate()} ${AYLAR[b.getMonth()]} ${b.getFullYear()} tarihinde bitiyor. O güne kadar yeni sürüm kurulmazsa uygulama açılmaz.` });
+      }
+    }
     // aylık hatırlatmalar (yeni çizelge, yedek) her zaman kurulur; vardiya bildirimleri çoksa sınıra takılıp düşmez
-    const keep = notifs.filter((x) => x.id[0] === 'r');
+    const keep = notifs.filter((x) => 'rsz'.includes(x.id[0]));
     const bk = typeof X.backupRem === 'function' ? X.backupRem() : null;
     if (bk && bk.on) {
       const last = bk.last ? new Date(bk.last) : null;
@@ -260,11 +279,37 @@ function VARDIYA(X) {
     let leave = null; try { const b = leaveBalance(); if (b) leave = { left: b.left, total: b.total, used: b.used, end: b.end.getTime() }; } catch (e) { /* izin ayarlanmamış */ }
     return { v: 1, days, defs, team, hol, leave, pay, fm };
   }
-  let syncT = null;
+  // Telefonun gerçekten kurduğu bildirim ve alarmlar: her kurulumdan sonra telefon bildirir
+  let syncT = null, gercek = null, istenen = 0, testCb = null;
+  window.__vardiyaSynced = (r) => {
+    let o; try { o = typeof r === 'string' ? JSON.parse(r) : r || {}; } catch (e) { return; }
+    if (testCb) { const f = testCb; testCb = null; f(o); return; }
+    const eski = JSON.stringify(gercek);
+    gercek = { ...o, istenen };
+    if (JSON.stringify(gercek) !== eski && !document.querySelector('.sheet,.menu,.v-busy') && X.shiftOpen && X.shiftOpen()) X.rerender();
+  };
+  // Bildirim ya da alarmın gelmesini engelleyen durumlar: [{ t, s, act }]
+  function engeller() {
+    const n = V().notif, o = gercek, l = [];
+    if (!o || !(n.on || n.alarmOn)) return l;
+    if (o.auth === 'denied') l.push({ t: 'Bildirim izni kapalı', s: n.alarmOn && caps.alarm === 'android' ? 'Bildirimler gelmez, alarm çalarken kapatma ekranı açılmaz.' : 'Vardiya bildirimleri ve hatırlatmalar gelmez.', act: "A.vIzin('n')" });
+    if (n.alarmOn && o.alarmErr) l.push({ t: caps.alarm === 'android' ? 'Alarm izni eksik' : 'Alarmlar kurulu değil', s: o.alarmErr, act: "A.vIzin('a')" });
+    else if (n.alarmOn && caps.alarm !== 'notif' && typeof o.alarms === 'number' && o.alarms < o.istenen) l.push({ t: `${o.istenen} alarmdan ${o.alarms} tanesi kuruldu`, s: 'Telefon kalanları kurmadı. Dokununca yeniden denenir.', act: 'A.vYenidenKur()' });
+    return l;
+  }
+  const gunAy = (t) => { const d = new Date(t); return `${d.getDate()} ${AYLAR[d.getMonth()]}`; };
+  // Alarmların nereye kadar kurulu olduğu; sonraki ay eklenmemişse o ayın adı da yazılır
+  function sonAlarm(P = plan()) {
+    const n = V().notif, a = P.alarms[P.alarms.length - 1], now = new Date();
+    if (!n.alarmOn) return null;
+    const nx = [0, 1, 2].map((k) => new Date(now.getFullYear(), now.getMonth() + k, 1)).find((d) => !monthOf(d.getFullYear(), d.getMonth() + 1));
+    return { at: a ? a.at : 0, ay: nx ? AYLAR[nx.getMonth()] : '', kalan: a ? Math.ceil((a.at - now) / 86400000) : 0 };
+  }
+  const uyariKart = (l) => (l.length ? card(...l.map((u) => row({ lead: `<span class="tile ${u.color || 'red'} hi">${ic(u.icon || 'info')}</span>`, title: u.t, sub: u.s, cls: 'v-ml', act: u.act }))) + '<div class="gap"></div>' : '');
   function sync() {
     if (!N || typeof N.vardiyaSync !== 'function') return;
     clearTimeout(syncT);
-    syncT = setTimeout(() => { try { nat('vardiyaSync', JSON.stringify(plan())); } catch (e) {} if (typeof N.siriSync === 'function') try { nat('siriSync', JSON.stringify(siriData())); } catch (e) {} }, 250);
+    syncT = setTimeout(() => { try { const P = plan(); istenen = P.alarms.length; nat('vardiyaSync', JSON.stringify(P)); } catch (e) {} if (typeof N.siriSync === 'function') try { nat('siriSync', JSON.stringify(siriData())); } catch (e) {} }, 250);
   }
 
   // ----- Ortak parçalar -----
@@ -449,6 +494,10 @@ function VARDIYA(X) {
     durum = durumK(S, now);
     let h = topBar('Vardiyalarım', { over: nm || 'Nöbet çizelgen', actions: iconBtn('add', 'A.vAdd()', 'Çizelge ekle', 'soft') + (rec ? iconBtn('more', `A.vMore(this,${y},${m})`, 'Diğer', 'soft') : '') });
     if (!nm) h += card(row({ icon: 'person', color: 'gold', title: 'Adını soyadını yaz', sub: 'Çizelgede seni bulabilmem için gerekli', act: 'A.vName()' }));
+    // alarmın çalmayacağı durumlar ve çizelgenin bitmek üzere olması
+    const uy = engeller(), sa = Object.keys(V().months).length ? sonAlarm() : null;
+    if (sa && sa.ay && sa.kalan <= 7) uy.push({ icon: 'event', color: 'gold', t: sa.at ? `Son alarmın ${gunAy(sa.at)}` : 'Kurulu alarmın yok', s: `Devamı için ${sa.ay} çizelgesini ekle.`, act: 'A.vAdd()' });
+    h += uyariKart(uy);
     // Bugün / sıradaki vardiya
     if (Object.keys(V().months).length) {
       const { big, sub, cap } = heroTxt(S, now);
@@ -2337,11 +2386,11 @@ function VARDIYA(X) {
     const can = !!(N && typeof N.vardiyaSync === 'function');
     let h = topBar('Bildirim ve alarm', { back: true });
     if (!can) h += card(`<div class="notes">${ic('info')}<div><p>Zamanlanmış bildirim ve alarm, uygulamanın iPhone (IPA) ve Android (APK) sürümlerinde çalışır. Web sürümünde takvim ve maaş aktarımı kullanılabilir; bildirim için “Takvime aktar” ile takvim hatırlatıcısı kurabilirsin.</p></div></div>`);
+    h += uyariKart(engeller());
     h += card(row({ icon: 'schedule', color: 'blue', title: 'Vardiya bildirimleri', sub: n.on ? 'Açık' : 'Kapalı', trail: toggle(n.on, 'A.vNotifOn(this.checked)', !can) }));
     if (n.on) {
       h += secH('Ne zaman haber verilsin?') + card(...shiftCodes().map((k) => { const c = n.codes[k]; return row({ lead: chip(k), title: `${def(k).t} vardiyası`, sub: !c.on ? 'Kapalı' : c.mode === 'at' ? `${c.prev ? 'Önceki gün' : 'Aynı gün'} saat ${c.at}` : `Başlamadan ${minsT(c.before)} önce`, act: `A.vNotifCode('${k}')` }); }),
         row({ icon: 'event', color: 'gray', title: 'Akşam özeti', sub: n.eve.on ? `Her akşam ${n.eve.at}: yarınki vardiyan` : 'Kapalı', act: 'A.vEve()' }),
-        row({ icon: 'upload', color: 'teal', title: 'Yeni çizelge hatırlatması', sub: n.remind !== false ? `Gelecek ayın çizelgesi eklenmediyse her ayın ${n.remindDay}’inde saat ${n.remindAt}` : 'Kapalı', act: 'A.vRemindSet()' }),
         row({ icon: 'check', color: 'blue', title: 'Bildirimi test et', sub: '10 saniye sonra deneme bildirimi gelir', act: "A.vTest('n')" }));
     }
     if (n.on) h += `<p class="foot">Bildirimler telefonun varsayılan bildirim sesiyle gelir.${caps.alarm === 'android' ? ' Sesi telefonun Ayarlar › Bildirimler › MG Security PRO bölümünden değiştirebilirsin.' : ' iPhone, uygulamaların SMS tonunu kullanmasına izin vermez; bildirimler iPhone’un uygulama bildirim sesiyle gelir.'}</p>`;
@@ -2358,8 +2407,13 @@ function VARDIYA(X) {
         row({ icon: 'reset', color: 'teal', title: 'Sesi yavaşça yükselt', sub: n.alarmRamp ? 'Açık: ses 15 saniyede en yükseğe çıkar' : 'Kapalı: ilk andan itibaren tam seste çalar', trail: toggle(!!n.alarmRamp, 'A.vAlarmRamp(this.checked)') })] : []),
       row({ icon: 'check', color: 'blue', title: 'Alarmı test et', sub: '15 saniye sonra deneme alarmı çalar', act: "A.vTest('a')" }));
     if (n.alarmOn && al === 'alarmkit') h += `<p class="foot">iPhone’da alarm, telefonun “Zil ve Uyarılar” ses düzeyinde çalar (Ayarlar › Ses ve Dokunuş). Uygulama bu düzeyi değiştiremez; alarm kısık geliyorsa o düzeyi yükselt ya da en yüksek ses için “Siren” veya “Klasik” sesini seç.</p>`;
-    const P = plan();
-    h += `<p class="foot">${n.on || n.alarmOn ? `Önümüzdeki günler için ${P.notifs.length} bildirim${n.alarmOn ? ` ve ${P.alarms.length} alarm` : ''} kurulu. Çizelge değişince kendiliğinden yenilenir.` : 'Açtığında önümüzdeki 40 günün vardiyaları için kurulur ve çizelge değiştikçe yenilenir.'}</p>`;
+    if (n.alarmOn && gercek && gercek.pil !== undefined && (!gercek.pil || gercek.oto)) h += secH('Alarm hiç kaçmasın') + card(
+      gercek.pil ? '' : row({ icon: 'bolt', color: 'orange', title: 'Pil kısıtlamasını kaldır', sub: 'Telefon, pil için uygulamayı durdurursa alarm çalmayabilir', cls: 'v-ml', act: "A.vIzin('pil')" }),
+      gercek.oto ? row({ icon: 'tune', color: 'orange', title: 'Otomatik başlatma', sub: `${gercek.oto} telefonlarda bu izin de açık olmalı; açılan ekranda MG Security PRO’yu aç`, cls: 'v-ml', act: "A.vIzin('oto')" }) : '');
+    if (n.on || n.alarmOn) h += secH('Hatırlatma') + card(row({ icon: 'upload', color: 'teal', title: 'Yeni çizelge hatırlatması', sub: n.remind !== false ? `Gelecek ayın çizelgesi eklenmediyse her ayın ${n.remindDay}’inde ve son vardiyandan 2 gün önce, saat ${n.remindAt}` : 'Kapalı', cls: 'v-ml', act: 'A.vRemindSet()' }));
+    const P = plan(), sa = sonAlarm(P), kn = gercek && typeof gercek.notifs === 'number', ka = gercek && typeof gercek.alarms === 'number' && caps.alarm !== 'notif';
+    if (sa) h += `<p class="foot">${sa.at ? `Son alarm: ${gunAy(sa.at)} ${new Date(sa.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}.${sa.ay ? ` Devamı için ${sa.ay} çizelgesini ekle.` : ''}` : 'Kurulu alarm yok.'}</p>`;
+    h += `<p class="foot">${n.on || n.alarmOn ? `Telefonda ${gercek && gercek.auth === 'denied' ? 0 : kn && caps.alarm === 'android' ? gercek.notifs : P.notifs.length} bildirim${n.alarmOn ? ` ve ${ka ? gercek.alarms : P.alarms.length} alarm` : ''} kurulu. Çizelge değişince kendiliğinden yenilenir.` : 'Açtığında önümüzdeki 40 günün vardiyaları için kurulur ve çizelge değiştikçe yenilenir.'}</p>`;
     return h;
   }
   const toggle = (on, act, dis) => `<label class="v-sw${dis ? ' dis' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} onchange="${act}"><i></i></label>`;
@@ -3007,9 +3061,7 @@ function VARDIYA(X) {
       const at = Date.now() + (kind === 'a' ? 15000 : 10000);
       const item = { id: 'test' + kind + Date.now(), at, title: kind === 'a' ? 'Deneme alarmı' : 'Yarın gündüz vardiyan var', sub: kind === 'a' ? 'Gündüz vardiyası · 07:00–19:00' : 'Deneme bildirimi · 07:00–19:00', body: kind === 'a' ? 'Vardiya alarmı çalışıyor. Ertelemek ya da kapatmak için düğmeleri kullan.' : 'Gündüz vardiyası 07:00–19:00 saatleri arasında.\nBildirimler bu şekilde görünecek.', code: '1', color: def('1').c || 'day', kind: 'shift', team: (() => { const s0 = status(); const x = s0.next || s0.cur; if (!x) return ''; const t = teamOn(x.y, x.m, x.d); return t ? t.list.map((p) => p.n).slice(0, 12).join(', ') : ''; })() , ...(kind === 'a' ? { snooze: V().notif.snooze || 0, sound: V().notif.alarmSound.id || 'default' } : {}) };
       if (kind === 'a') P.alarms.unshift(item); else P.notifs.unshift(item);
-      window.__vardiyaSynced = (r) => {
-        window.__vardiyaSynced = null;
-        const o = typeof r === 'string' ? JSON.parse(r) : r || {};
+      testCb = (o) => {
         if (o.auth === 'denied') alertS('İzin kapalı', 'Telefonun Ayarlar › Bildirimler › MG Security PRO bölümünden bildirimlere izin ver.', 'info', 'red');
         else if (kind === 'a' && o.alarmErr) alertS('Alarm kurulamadı', o.alarmErr, 'info', 'red');
         else if (o.err) alertS('Kurulamadı', o.err, 'info', 'red');
@@ -3018,6 +3070,9 @@ function VARDIYA(X) {
       snack(kind === 'a' ? '15 saniye içinde deneme alarmı çalmalı' : '10 saniye içinde deneme bildirimi gelmeli · ekranı kilitleyip bekleyebilirsin', null, null, kind === 'a' ? 'bolt' : 'schedule');
       setTimeout(sync, 30000);
     },
+    // izin eksikse telefonun ilgili ayar ekranını açar; dönünce durum kendiliğinden yenilenir
+    vIzin(k) { nat('ayarAc', k); },
+    vYenidenKur() { sync(); snack('Alarmlar yeniden kuruluyor…', null, null, 'bolt'); },
     vBayram(y, m) {
       const sm = summary(y, m);
       alertS(`Bayram mesaisi · ${num(sm.bayram)} saat`, sm.hol.map((x) => `${x.d} ${AYLAR[m - 1]} · ${def(x.code).t} · ${x.name}${x.half ? ' (13:00’ten sonrası)' : ''} · ${num(x.h)} sa`).join('\n')

@@ -1,2 +1,3 @@
-Bu sürümden itibaren Geliştirici Modu gerekmiyor; güncellemeyi kurduktan sonra kapatabilirsin.
-Yapay zekâlı Siri’nin uygulama araçları kaldırıldı; Siri kısayolları duruyor.
+Bildirim ya da alarm izni kapanırsa uygulama seni uyarır; telefonda gerçekten kaç alarmın kurulu olduğu görünür.
+Yeni ayın çizelgesi eklenmemişse son vardiyandan 2 gün önce ikinci kez hatırlatılır.
+Kurulum izninin bitmesine 30 gün kala uygulama haber verir.

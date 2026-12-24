@@ -1,1 +1,4 @@
-Kurulum dosyasının adı artık MG-Security-PRO.apk. Uygulamada başka değişiklik yok.
+Bildirim ya da alarm izni kapanırsa uygulama seni uyarır; telefonda gerçekten kaç alarmın kurulu olduğu görünür.
+Yeni ayın çizelgesi eklenmemişse son vardiyandan 2 gün önce ikinci kez hatırlatılır.
+Otomatik yedek: seçtiğin klasöre her gün kendiliğinden (Ayarlar › Yedek).
+Pil kısıtlamasını kaldırma: Ayarlar › Bildirim ve alarm.
