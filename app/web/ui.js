@@ -60,6 +60,22 @@ function WEBAPP(core, BOOT, ROLES) {
     st.rateLog = [{ at: new Date().toISOString(), reason, from, to, ym: ym || null, hist }, ...(Array.isArray(st.rateLog) ? st.rateLog : [])].slice(0, 15);
     return true;
   }
+  // Tek ücreti değiştir: o ayda geçerli olan öteki ücretler olduğu gibi kalır (ayrı ayrı girilen ücretler birbirini silmez).
+  // Sonraki dönemlerde aynı ücret değişmemişse yeni değer onlara da geçer; ayrıca değiştirilmişse o dönem korunur.
+  function setRate(k, v, ym) {
+    const now = ratesNow(), hist = JSON.parse(JSON.stringify(st.rateHist || [{ from: '0000-00', ...now }]));
+    const undo = { hist, history: JSON.stringify(db.history), log: st.rateLog || [] };
+    const L = JSON.parse(JSON.stringify(hist)), at = ym || nowK();
+    let i = -1; L.forEach((h, j) => { if (h.from <= at) i = j; });
+    const base = { ...(L[i] || { from: at, ...now }) };
+    if (ym && base.from !== ym) L.splice(++i, 0, { ...base, from: ym });
+    for (let j = i; j < L.length && (j === i || L[j][k] === base[k]); j++) L[j][k] = v;
+    st.rateHist = L;
+    logRates(pick3(base), { ...pick3(base), [k]: v }, `${RNAME[k]} değiştirildi`, ym, hist);
+    syncRates(); if (reRate) reRate(L[i].from);
+    saveSettings();
+    return { ...now, undo };
+  }
   // ym: hangi aydan itibaren geçerli. Boşsa şu anki dönemin ücreti düzeltilir (o dönemin bütün ayları değişir).
   function setRates(to, reason, ym) {
     const from = ratesNow(), hist = JSON.parse(JSON.stringify(st.rateHist || [{ from: '0000-00', ...from }]));
@@ -1745,9 +1761,9 @@ function WEBAPP(core, BOOT, ROLES) {
       const v = await numberS({ icon: s[4], color: s[6], title: s[0], value: s[5] ? tl(st[k]) : num(st[k]), unit: s[5] ? (k === 'net' ? 'TL' : 'TL/sa') : 'saat', min: s[2], max: s[3], label: s[5] ? 'Tutar' : 'Saat' });
       if (v == null) return;
       if (RK.includes(k)) {
-        if (v === st[k]) return;
+        if (v === st[k] && !(st.rateHist || []).some((h) => h.from > nowK())) return;
         const ym = await A.askFrom(true); if (ym === undefined) return;
-        const before = setRates({ ...ratesNow(), [k]: v }, `${RNAME[k]} değiştirildi`, ym);
+        const before = setRate(k, v, ym);
         rerenderKeep();
         snack(`${RNAME[k]}: ${tl(v)} TL${ym && ym > nowK() ? ` · ${ymT(ym)} ve sonrası` : ''}`, 'Geri al', () => A.undoRates(before), 'check');
         return;
@@ -1758,7 +1774,9 @@ function WEBAPP(core, BOOT, ROLES) {
     async askFrom(fix) {
       if (!db.history.length && !Object.keys(db.drafts).length) return null;
       const n = today(), h = (st.rateHist || []).map((x) => x.from), ocak = n.m === 12 ? ymK(n.y + 1, 1) : ymK(n.y, 1), bu = ymK(n.y, n.m);
-      const def = h.includes(ocak) || (n.m > 2 && n.m < 12) ? bu : ocak;
+      // ileri bir ay için ücret girilmişse o ay, ücretler art arda elle giriliyorsa az önce seçilen ay hazır gelir
+      const ileri = h.filter((k) => k > bu).pop(), son = fix && (st.rateLog || [])[0], az = son && son.ym && Date.now() - new Date(son.at) < 36e5 ? son.ym : null;
+      const def = az || ileri || (h.includes(ocak) || (n.m > 2 && n.m < 12) ? bu : ocak);
       const L = [...new Set([def, ocak, bu])];
       const v = await pickS({ title: 'Hangi aydan itibaren geçerli?', value: def, options: [...L.map((k) => ({ v: k, t: `${ymT(k)} ve sonrası` })), { v: 'sec', t: 'Başka bir ay seç' }, ...(fix ? [{ v: 'fix', t: 'Yanlış yazmıştım, önceki ayları da düzelt' }] : [])] });
       if (v === undefined) return undefined;

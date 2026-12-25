@@ -1,3 +1,2 @@
-Mazeret izni kaldırıldı; Doğum izni (Dİ) eklendi. İzinler: ölüm, doğum, evlilik, babalık. Çizelgede noktalı da noktasız da tanınıyor.
-Çizelgedeki MG (mazeretsiz gelmeme) tanınıyor; hesaba girmez.
-Hesapla'da izin günlerini klavyeyle de yazabilirsin.
+Ücretleri elle tek tek girerken ileri bir ay seçilince öncekilerin eski hâline dönmesi düzeltildi.
+Art arda ücret girerken az önce seçtiğin ay hazır gelir.
