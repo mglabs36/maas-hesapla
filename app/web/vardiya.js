@@ -13,7 +13,7 @@ function VARDIYA(X) {
   const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const DSH = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
   const fmtHM = (m) => `${p2(Math.floor(((m % 1440) + 1440) % 1440 / 60))}:${p2(((m % 60) + 60) % 60)}`;
-  const KIND_T = { shift: 'Çalışılan vardiya', izin: 'Yıllık izin gibi sayılır', off: 'OFF (hafta tatili)', none: 'Hesaba girmez' };
+  const KIND_T = { shift: 'Çalışılan vardiya', get izin() { return `İzin: ${num(X.st().leaveHours)} saat sayılır`; }, off: 'OFF (hafta tatili)', none: 'Hesaba girmez' };
   const caps = (() => { try { return JSON.parse(nat('caps') || '{}') || {}; } catch (e) { return {}; } })();
   const NATIVE = !!(N && typeof N.scanSheet === 'function');
 
@@ -69,7 +69,14 @@ function VARDIYA(X) {
     const cur = { shifts: c.shifts, izin: c.izin, bayram: r2(c.bayram || 0) };
     const want = { shifts: sg.shifts, izin: sg.izin, bayram: r2(sg.bayram) }, w = JSON.stringify(want);
     const same = (a, b) => !!a && !!b && a.shifts === b.shifts && a.izin === b.izin && a.bayram === b.bayram;
-    if (same(cur, want)) { if (!c.auto || c.auto.w !== w) c.auto = { ...cur, w }; return false; }
+    if (same(cur, want)) {
+      // sayılar aynı: izin türü elle değiştirilmediyse çizelgedeki türler yazılır
+      const t = sg.izin ? JSON.stringify(sg.izinT) : undefined, ct = JSON.stringify(c.izinT);
+      const yaz = ct !== t && (!ct || (c.auto && c.auto.t === ct));
+      if (yaz) { if (t) c.izinT = { ...sg.izinT }; else delete c.izinT; }
+      if (!c.auto || c.auto.w !== w || yaz) c.auto = { ...cur, w, t: JSON.stringify(c.izinT) };
+      return yaz;
+    }
     if (!force) {
       const bos = !cur.shifts && !cur.izin && !cur.bayram;
       if (c.auto) { if (!same(cur, c.auto) || c.auto.w === w) return false; } // elle değiştirilmiş ya da zaten aktarılmış
@@ -80,7 +87,7 @@ function VARDIYA(X) {
         if (!tasinmis) return false;
       }
     }
-    X.applyToCalc(c.year, c.month, { ...want, want: w, quiet: true });
+    X.applyToCalc(c.year, c.month, { ...want, izinT: sg.izinT, want: w, quiet: true });
     return true;
   }
   const st = () => X.st();
@@ -131,7 +138,11 @@ function VARDIYA(X) {
     return out;
   }
   // Çizelgeden maaş hesabına önerilen değerler (hesap motoru bunlarla, değiştirilmeden çalışır)
-  function suggest(y, m) { const s = summary(y, m); return { shifts: s.shifts, izin: s.izin, bayram: s.bayram, s }; }
+  function suggest(y, m) { const s = summary(y, m); const izinT = {}; for (const k of Object.keys(s.by)) if (def(k).kind === 'izin') izinT[k] = s.by[k]; return { shifts: s.shifts, izin: s.izin, izinT, bayram: s.bayram, s }; }
+  // İzin türleri: [[kod, ad]] (kullanıcının eklediği izin kodları dahil)
+  const izinTur = () => codeList().filter((k) => def(k).kind === 'izin').map((k) => [k, def(k).t]);
+  // Ayın izinleri adlarıyla: [['Yıllık izin', 2], ['Bayram tatili', 1]]; tur: izin (7,5 saat sayılan) ya da none (rapor, ücretsiz)
+  const turler = (sm, tur) => [...new Set([...codeList(), ...Object.keys(sm.by)])].filter((k) => sm.by[k] && def(k).kind === tur).map((k) => [def(k).t, sm.by[k]]);
   function projection(y, m) {
     const sg = suggest(y, m);
     // Hesapla sayfasındaki hesabın aynısı: iki sayfada farklı maaş görünmez. Hesap henüz yoksa çizelgeden bulunur.
@@ -515,7 +526,7 @@ function VARDIYA(X) {
     }
     const sm = summary(y, m);
     h += `<div class="card v-calcard">${calGrid(y, m, rec.cells, { flags: (d) => (rec.edited && rec.edited[d] ? '<em class="ed"></em>' : '') + (rec.fm && rec.fm[d] ? '<em class="fmb">FM</em>' : '') + (V().swaps.some((x) => x.ym === ymKey(y, m) && x.d === d) ? '<em class="swp"></em>' : '') })}`
-      + `<div class="v-count"><span class="c-g">${ic('sun')}<b>${sm.g}</b> gündüz</span><span class="c-n">${ic('moon')}<b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> OFF</span>${sm.izin ? `<span><b>${sm.izin}</b> yıllık izin</span>` : ''}${sm.none ? `<span><b>${sm.none}</b> diğer</span>` : ''}</div></div>`;
+      + `<div class="v-count"><span class="c-g">${ic('sun')}<b>${sm.g}</b> gündüz</span><span class="c-n">${ic('moon')}<b>${sm.n}</b> gece</span>${sm.t3 ? `<span><b>${sm.t3}</b> 3. vardiya</span>` : ''}<span><b>${sm.off}</b> OFF</span>${[...turler(sm, 'izin'), ...turler(sm, 'none')].map(([t, n]) => `<span><b>${n}</b> ${esc(t.toLocaleLowerCase('tr-TR'))}</span>`).join('')}</div></div>`;
     // Maaş: Hesapla sayfasındaki rakamın aynısı
     const P = projection(y, m);
     if (P.elle || !X.draftOf(y, m)) setTimeout(() => autoSync(false), 0);
@@ -2301,7 +2312,7 @@ function VARDIYA(X) {
   function usedDays(k) { let n = 0; for (const r of Object.values(V().months)) for (const c of Object.values(r.cells)) if (c === k) n++; return n; }
   function codesView() {
     const all = codeList();
-    const rowOf = (k) => { const d = def(k); const own = !C.CODES[k]; const ch = C.CODES[k] && V().codes[k] && !V().codes[k].hidden; return row({ lead: chip(k), title: d.t, sub: `${KIND_T[d.kind] || ''}${d.kind === 'shift' && d.s ? ` · ${span(k)}` : ''}${own ? ' · senin eklediğin' : ch ? ' · düzenlendi' : ''}`, act: `A.vCode('${esc(k)}')` }); };
+    const rowOf = (k) => { const d = def(k); const own = !C.CODES[k]; const ch = C.CODES[k] && V().codes[k] && !V().codes[k].hidden; return row({ lead: chip(k), title: d.t, sub: `${d.kind === 'izin' ? `${num(X.st().leaveHours)} saat sayılır, yıllık izinden ${leaveCfg().codes.includes(k) ? 'düşer' : 'düşmez'}` : KIND_T[d.kind] || ''}${d.kind === 'shift' && d.s ? ` · ${span(k)}` : ''}${own ? ' · senin eklediğin' : ch ? ' · düzenlendi' : ''}`, act: `A.vCode('${esc(k)}')` }); };
     const shifts = all.filter((k) => def(k).kind === 'shift'), others = all.filter((k) => def(k).kind !== 'shift');
     const hidden = Object.keys(V().codes).filter((k) => V().codes[k].hidden && C.CODES[k]);
     let h = topBar('Kodlar ve saatler', { back: true, actions: iconBtn('add', 'A.vCodeAdd()', 'Yeni kod ekle', 'soft') });
@@ -2309,7 +2320,7 @@ function VARDIYA(X) {
     h += secH('Vardiya kodları', `<em>${shifts.length} kod</em>`) + card(...shifts.map(rowOf));
     h += secH('İzin ve diğer kodlar', `<em>${others.length} kod</em>`) + card(...others.map(rowOf));
     if (hidden.length) h += secH('Silinen kodlar') + card(...hidden.map((k) => row({ lead: chip(k), title: C.CODES[k].t, sub: 'Geri almak için dokun', act: `A.vCodeRestore('${esc(k)}')` })));
-    return h + `<p class="foot">Bir koda dokunarak adını, türünü, saatlerini ve rengini değiştirebilir ya da silebilirsin. “Çalışılan vardiya” günleri maaş hesabında çalıştığın gün, “Yıllık izin gibi sayılır” günleri yıllık izin olarak önerilir. Bayram mesaisi, vardiyanın başladığı gün resmî tatilse hesaplanır (arifede 13:00’ten sonrası); yemek molası düşülür, 31 Aralık sayılmaz.</p>`;
+    return h + `<p class="foot">Bir koda dokunarak adını, türünü, saatlerini ve rengini değiştirebilir ya da silebilirsin. “Çalışılan vardiya” günleri maaş hesabında çalıştığın gün, izin günleri izin günü olarak sayılır; yıllık izin hakkından yalnız Yıllık izin sayfasında seçili kodlar düşer. Bayram mesaisi, vardiyanın başladığı gün resmî tatilse hesaplanır (arifede 13:00’ten sonrası); yemek molası düşülür, 31 Aralık sayılmaz.</p>`;
   }
   async function codeEditSheet(k) {
     const isNew = k == null;
@@ -2687,7 +2698,7 @@ function VARDIYA(X) {
     txt(`Hazırlanma: ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}`, W - pad, 70, F(500, 22), 'rgba(255,255,255,.72)', 'right');
     // özet kutuları
     const hrs = (() => { let t = 0; for (let d = 1; d <= N0; d++) { const c = rec && rec.cells[d]; const tm = c && times(c); if (tm) t += (tm.e - tm.s) / 60; } return r2(t); })();
-    const stats = [['Çalışılan', `${sm.shifts}`, 'vardiya'], ['Gündüz', `${sm.g + sm.t3}`, 'gün'], ['Gece', `${sm.n}`, 'gün'], ['İzinli', `${sm.off}`, 'gün'], ['Yıllık izin', `${sm.izin}`, 'gün'], ['Toplam', `${num(hrs)}`, 'saat']];
+    const stats = [['Çalışılan', `${sm.shifts}`, 'vardiya'], ['Gündüz', `${sm.g + sm.t3}`, 'gün'], ['Gece', `${sm.n}`, 'gün'], ['OFF', `${sm.off}`, 'gün'], ...(sm.izin ? turler(sm, 'izin') : [['Yıllık izin', 0]]).map(([t, n]) => [t, `${n}`, 'gün']), ['Toplam', `${num(hrs)}`, 'saat']];
     if (sm.bayram) stats.push(['Bayram', `${num(sm.bayram)}`, 'saat']);
     const sw = (W - pad * 2 - (stats.length - 1) * 12) / stats.length;
     stats.forEach(([l, v, u], i) => {
@@ -3203,5 +3214,5 @@ function VARDIYA(X) {
     window.__openShift = () => { try { X.goTab('shift'); } catch (e) {} };
   }
 
-  return { view, sub, calcBanner, setRows, notifSub, hasSheet: (y, m) => !!monthOf(y, m), autoSync: () => autoSync(false), boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, plan, tazele, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
+  return { view, sub, calcBanner, setRows, notifSub, hasSheet: (y, m) => !!monthOf(y, m), izinTur, autoSync: () => autoSync(false), boot, actions: act, sync, plan, summary, suggest, V, _t: { C, ui, plan, tazele, siriData, photoIssues, statRows, swapList, cellCanvas, shape, dist, loadImg, onOcr, findGrid } };
 }

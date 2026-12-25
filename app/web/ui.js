@@ -77,6 +77,12 @@ function WEBAPP(core, BOOT, ROLES) {
   const today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; };
   const timeTR = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const dateTR = (iso) => { const d = iso ? new Date(iso) : new Date(); const p = (x) => String(x).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  const IZ_AD = { 'Yİ': 'Yıllık izin', BT: 'Bayram tatili', 'Mİ': 'Mazeret izni', 'Öİ': 'Ölüm izni', 'Eİ': 'Evlilik izni', 'Bİ': 'Babalık izni' };
+  const izTur = () => (VD ? VD.izinTur() : Object.entries(IZ_AD)); // [[kod, ad]]
+  const izSum = (t) => r2(Object.values(t || {}).reduce((a, x) => a + (Number(x) || 0), 0));
+  const izAd = (k) => (izTur().find((x) => x[0] === k) || [k, IZ_AD[k] || k])[1];
+  // "2 yıllık izin, 1 bayram tatili"; türü bilinmiyorsa "3 izin günü"
+  const izText = (d) => (!d.izin ? '' : d.izinT && izSum(d.izinT) === d.izin ? [...new Set([...izTur().map((x) => x[0]), ...Object.keys(d.izinT)])].map((k) => [k, d.izinT[k]]).filter((x) => x[1] > 0).map(([k, v]) => `${num(v)} ${izAd(k).toLocaleLowerCase('tr-TR')}`).join(', ') : `${num(d.izin)} izin günü`);
   const sumEk = (list) => r2((list || []).reduce((a, x) => a + (Number(x && x.h) || 0), 0));
   // Ücretsiz izin ve elle fazla mesai artık yok; eski taslakları yeni biçime çevir
   function normalize(c) {
@@ -87,6 +93,8 @@ function WEBAPP(core, BOOT, ROLES) {
     if (!Array.isArray(c.kesList)) c.kesList = [];
     c.kesList = c.kesList.filter((x) => x && Number(x.h) > 0).map((x) => ({ n: String(x.n || '').slice(0, 60), h: r2(Number(x.h)) }));
     c.kesSaat = sumEk(c.kesList);
+    // izin türleri (yalnız gösterim; hesap toplam gün sayısıyla yapılır): toplamı tutmuyorsa atılır
+    if (c.izinT && izSum(c.izinT) !== (c.izin || 0)) delete c.izinT;
     return c;
   }
   function newCalc() {
@@ -134,7 +142,11 @@ function WEBAPP(core, BOOT, ROLES) {
     if (sk[k]) { if (sk[k] === sig(d0)) return false; delete sk[k]; }
     const s = now ? stNow(d0.year, d0.month) : stFor(d0.year, d0.month);
     const old = db.history.find((x) => x.title === d0.label), ox = old && parseRow(old);
-    if (ox && ox.rates && sig(ox.d, ox.rates) === sig(d0, s)) return false;
+    if (ox && ox.rates && sig(ox.d, ox.rates) === sig(d0, s)) {
+      // yalnız izin türü değiştiyse kayıt yenilenmez, türler işlenir
+      if (old.input && old.input.d && JSON.stringify(old.input.d.izinT) !== JSON.stringify(d0.izinT)) { if (d0.izinT) old.input.d.izinT = { ...d0.izinT }; else delete old.input.d.izinT; }
+      return false;
+    }
     const d = normalize(JSON.parse(JSON.stringify(d0))); delete d.auto;
     const T = totals(d, s), r = T.r;
     const rec = { id: old ? old.id : db.nextId++, title: d.label, total: T.final, created_at: new Date().toISOString(),
@@ -171,6 +183,8 @@ function WEBAPP(core, BOOT, ROLES) {
   // Rapor: ek mesaileri açıklamalarıyla ayrı satırlarda göster, icra kesintisini düş
   function report(d, rates) {
     const rep = buildReport(d, rates);
+    for (const sec of rep.sections) for (const q of sec.rows) if (q[0] === 'Yıllık izin') { const t = d.izinT && izSum(d.izinT) === d.izin ? Object.keys(d.izinT).filter((k) => d.izinT[k] > 0) : []; q[0] = t.length === 1 ? izAd(t[0]) : t.length ? `İzin (${izText(d)})` : 'İzin günü'; }
+    rep.notes = rep.notes.map((x) => x.replace('yıllık izin gün sayısını', 'izin gün sayısını'));
     const kl = Array.isArray(d.kesList) ? d.kesList.filter((x) => x && x.h > 0) : [];
     if (kl.length) {
       for (const sec of rep.sections) {
@@ -197,7 +211,7 @@ function WEBAPP(core, BOOT, ROLES) {
           ['Durum', Math.abs(diff) < 5 ? 'Birebir uyumlu' : diff > 0 ? 'Hesaplanandan fazla yatmış' : 'Hesaplanandan az yatmış'],
         ] };
         rep.notes = rep.notes.filter((x) => !x.startsWith('Fark varsa'));
-        if (Math.abs(diff) >= 5) rep.notes.splice(rep.notes.length - 1, 0, 'Fark varsa bordrodaki fazla mesai saatini, yıllık izin gün sayısını ve icra kesintisini kontrol et.');
+        if (Math.abs(diff) >= 5) rep.notes.splice(rep.notes.length - 1, 0, 'Fark varsa bordrodaki fazla mesai saatini, izin gün sayısını ve icra kesintisini kontrol et.');
       }
       rep.notes.splice(rep.notes.length - 1, 0, `İcra kesintisi tahminidir: net ödemeden ${icraLabel(T.k)} oranında hesaplanmıştır; kesin tutar bordroda yazar.`);
     }
@@ -591,17 +605,20 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= HESAPLA =================
   const FIELDS = {
     shifts: { l: 'Çalıştığın gün', sub: 'Çalışma günü', icon: 'work', color: 'blue', step: 1, max: () => calc.days * 2, unit: 'gün', int: true },
-    izin: { l: 'Yıllık izin', sub: 'Kullanılan gün', icon: 'beach', color: 'green', step: 1, max: () => calc.days, unit: 'gün' },
+    izin: { l: 'İzin günü', sub: 'Türünü seç', icon: 'beach', color: 'green', step: 1, max: () => calc.days, unit: 'gün' },
     bayram: { l: 'Bayram mesaisi', sub: 'Bayram mesaisi gir', icon: 'star', color: 'gold', step: 5.5, max: () => 400, unit: 'saat' },
   };
+  // İzin gününe dokununca türü ve gün sayısı seçilen pencere açılır; ötekiler elle yazılır
+  const inAttr = (k) => (k === 'izin' ? 'readonly onclick="A.izinS()"' : `onfocus="A.focusIn(this)" oninput="A.live(this)" onchange="A.setF('${k}',this.value)" ${KEYS_DOWN}`);
+  const izNot = () => (calc.izin ? `<button class="iz-not tap" onclick="A.izinS()">${ic('beach')}<span>${esc(izText(calc))}</span>${ic('edit')}</button>` : '');
   // Izgara kartı: büyük değer ve − / + düğmeleri
   const stepTile = (k) => {
     const f = FIELDS[k];
-    return `<div class="gtile">${tile(f.icon, f.color)}<span class="gt-l">${esc(f.l)}</span><label class="gt-v"><input id="f_${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" onfocus="A.focusIn(this)" oninput="A.live(this)" onchange="A.setF('${k}',this.value)" ${KEYS_DOWN}><em>${f.unit}</em></label><div class="gt-st"><button class="st-b tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button><button class="st-b tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button></div></div>`;
+    return `<div class="gtile">${tile(f.icon, f.color)}<span class="gt-l">${esc(f.l)}</span><label class="gt-v"><input id="f_${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" ${inAttr(k)}><em>${f.unit}</em></label><div class="gt-st"><button class="st-b tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button><button class="st-b tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button></div></div>`;
   };
   const stepRow = (k) => {
     const f = FIELDS[k];
-    return `<div class="row step">${tile(f.icon, f.color)}<div class="row-t"><b>${esc(f.l)}</b><span>${esc(f.sub)}</span></div><div class="stepper"><button class="st-b tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button><label class="st-v"><input id="f_${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" onfocus="A.focusIn(this)" oninput="A.live(this)" onchange="A.setF('${k}',this.value)" ${KEYS_DOWN}><em>${f.unit}</em></label><button class="st-b tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button></div></div>`;
+    return `<div class="row step">${tile(f.icon, f.color)}<div class="row-t"><b>${esc(f.l)}</b><span>${esc(f.sub)}</span></div><div class="stepper"><button class="st-b tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button><label class="st-v"><input id="f_${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" ${inAttr(k)}><em>${f.unit}</em></label><button class="st-b tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button></div></div>`;
   };
   // Sıfır olan kutu gösterilmez; Kadran'da fazla mesai zaten saat çubuğunda yazar (noFm)
   function heroStats(T, noFm) {
@@ -663,7 +680,7 @@ function WEBAPP(core, BOOT, ROLES) {
         : row({ icon: 'gavel', color: 'gray', title: 'İcra kesintisi', act: 'A.editIcra()', trail: `<span class="val">Ekle</span>` }));
     const kesSub = [kesN ? `${kesN} saat kesintisi` : '', T.k ? `icra ${icraLabel(T.k)}` : ''].filter(Boolean).join(' · ');
     const actDiff = calc.actual ? r2(calc.actual - T.final) : null;
-    return `<div class="folds">`
+    return `<div id="iz_not">${izNot()}</div><div class="folds">`
       + fold('ek', { icon: 'bolt', color: 'purple', title: 'Ek mesailer', sub: ekN ? `${ekN} kayıt · ${tl(r2(calc.ekfm * cst().fmRate))} TL` : '', right: `<em class="fold-v">${ekN ? num(calc.ekfm) + ' sa' : 'Yok'}</em>` }, ekRows().join(''), ekN > 0)
       + fold('kes', { icon: 'gavel', color: kesN || T.k ? 'red' : 'gray', title: 'Kesintiler', sub: kesSub, right: `<em class="fold-v${kesN || T.k ? ' neg' : ''}">${kesN ? '−' + num(calc.kesSaat) + ' sa' : T.k ? '−' + tl0(T.cut) + ' ₺' : 'Yok'}</em>` }, kesBody, kesN > 0 || !!T.k)
       + fold('act', { icon: 'bank', color: 'teal', title: 'Bordro karşılaştırma', sub: calc.actual ? `Yatan: ${tl(calc.actual)} TL` : '', right: actDiff != null ? `<em class="fold-v ${Math.abs(actDiff) < 5 || actDiff > 0 ? 'pos' : 'neg'}">${actDiff > 0 ? '+' : ''}${tl0(actDiff)} ₺</em>` : '' },
@@ -674,10 +691,10 @@ function WEBAPP(core, BOOT, ROLES) {
 
   // ----- Görünümlerin ortak parçaları -----
   const calcTop = (first) => topBar('Maaş Hesapla', { over: first ? `Merhaba, ${first}` : 'Merhaba', actions: iconBtn('more', 'A.calcMenu(this)', 'Diğer', 'soft') });
-  const numIn = (k, cls = '') => `<input id="f_${k}" class="${cls}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" onfocus="A.focusIn(this)" oninput="A.live(this)" onchange="A.setF('${k}',this.value)" ${KEYS_DOWN}>`;
+  const numIn = (k, cls = '') => `<input id="f_${k}" class="${cls}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${num(calc[k] || 0)}" ${inAttr(k)}>`;
   const minusB = (k, cls = 'st-b') => `<button class="${cls} tap" aria-label="Azalt" onclick="A.step('${k}',-1)">${ic('remove')}</button>`;
   const plusB = (k, cls = 'st-b') => `<button class="${cls} tap" aria-label="Artır" onclick="A.step('${k}',1)">${ic('add')}</button>`;
-  const SHORT = { shifts: 'Vardiya', izin: 'Yıllık izin', bayram: 'Bayram' };
+  const SHORT = { shifts: 'Vardiya', izin: 'İzin günü', bayram: 'Bayram' };
   // Kompakt sayaç kartı (Kartlar görünümü)
   const cntTile = (k) => { const f = FIELDS[k]; return `<div class="cnt c-${f.color}"><div class="cnt-h">${ic(f.icon)}<span>${SHORT[k]}</span></div><label class="cnt-v">${numIn(k)}<em>${f.unit}</em></label><div class="cnt-b">${minusB(k)}${plusB(k)}</div></div>`; };
   const reportBtns = () => `<div class="qa">${[['list', 'Döküm', "A.push('detail',{draft:1})", 'blue'], ['pdf', 'PDF', 'A.pdfDraft()', 'red'], ['share', 'Paylaş', 'A.shareDraft()', 'green']].map(([i, t, a, c]) => `<button class="qa-b tap" onclick="${a}">${tile(i, c)}<span>${t}</span></button>`).join('')}</div>`;
@@ -874,7 +891,7 @@ function WEBAPP(core, BOOT, ROLES) {
     const s = d ? `${num(d.shifts)} gün · FM ${num(x.r.totalFmHours)} sa` : '';
     let diff = '';
     if (d && d.actual) { const df = r2(d.actual - r.total); diff = `<span class="badge-s ${Math.abs(df) < 5 || df > 0 ? 'pos' : 'neg'}">${df > 0 ? '+' : ''}${tl0(df)}</span>`; }
-    const tags = d ? [d.izin ? `${num(d.izin)} yıllık izin` : '', d.bayram ? `${num(d.bayram)} sa bayram` : '', d.kesSaat ? `−${num(d.kesSaat)} sa` : '', x.r.icra ? 'icra' : ''].filter(Boolean) : [];
+    const tags = d ? [izText(d), d.bayram ? `${num(d.bayram)} sa bayram` : '', d.kesSaat ? `−${num(d.kesSaat)} sa` : '', x.r.icra ? 'icra' : ''].filter(Boolean) : [];
     const mn = d && d.month ? AYLAR[d.month - 1] : r.title;
     return `<div class="swipe hcard" data-id="${r.id}"><div class="sw-bg">${ic('del')}${ic('del')}</div><div class="sw-row hc tap" onclick="A.openRec(${r.id})"><div class="hc-top"><span class="hc-m">${esc(mn)}</span>${diff}</div><b class="hc-a">${tl0(r.total)} <small>₺</small></b><span class="hc-s">${esc(s)}</span>${tags.length ? `<span class="hc-t">${tags.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</div></div>`;
   }
@@ -923,7 +940,7 @@ function WEBAPP(core, BOOT, ROLES) {
     fmRate: ['Fazla mesai saat ücreti', 'TL/sa', 1, 100000, 'schedule', true, 'purple'],
     bayramRate: ['Bayram mesaisi saat ücreti', 'TL/sa', 1, 100000, 'star', true, 'gold'],
     shiftHours: ['Bir vardiya', 'saat', 1, 24, 'work', false, 'blue'],
-    leaveHours: ['Bir yıllık izin günü', 'saat', 1, 24, 'beach', false, 'green'],
+    leaveHours: ['Bir izin günü', 'saat', 1, 24, 'beach', false, 'green'],
   };
   const specVal = (k) => { const s = SPEC[k]; return s[5] ? `${tl(st[k])} ${s[1] === 'TL' ? 'TL' : 'TL / saat'}` : `${num(st[k])} saat sayılır`; };
   const specRow = (k) => row({ icon: SPEC[k][4], color: SPEC[k][6], title: SPEC[k][0], sub: specVal(k), act: `A.editS('${k}')` });
@@ -1042,14 +1059,14 @@ function WEBAPP(core, BOOT, ROLES) {
         row({ icon: 'info', color: 'gray', title: 'Hakkında', act: "A.push('about')" }))
       + `<p class="foot center">MG Security PRO${ver ? ' · Sürüm ' + esc(ver) : ''}<br>by MGLabs · Mahsun GÜNEŞ</p>`;
   }
-  const RULE_NAMES = { limit: ['Fazla mesai sınırı', 'Bu saatin üzeri fazla mesai sayılır'], bonus: ['Şirket eki', 'Şirketin eklediği saat'], drop: ['Kesinti', 'Yıllık izin olsa da olmasa da düşülen saat'] };
+  const RULE_NAMES = { limit: ['Fazla mesai sınırı', 'Bu saatin üzeri fazla mesai sayılır'], bonus: ['Şirket eki', 'Şirketin eklediği saat'], drop: ['Kesinti', 'İzin olsa da olmasa da düşülen saat'] };
   function rulesView() {
     let h = topBar('Ay kuralları', { back: 1, over: 'Ayarlar' });
     for (const days of [28, 29, 30, 31]) {
       const r = ruleFor(st, days);
       h += secH(`${days} gün çeken ay`) + card(...Object.keys(RULE_NAMES).filter((k) => k !== 'drop').map((k) => row({ title: RULE_NAMES[k][0], sub: RULE_NAMES[k][1], act: `A.editRule(${days},'${k}')`, trail: `<span class="val">${num(r[k])} sa</span>` })));
     }
-    return h + `<p class="foot">Sayılan saat, ayın fazla mesai sınırını geçerse fazla mesai olur; şirket eki buna eklenir. Yıllık izin olan ayda şirket eki verilmez.</p>`;
+    return h + `<p class="foot">Sayılan saat, ayın fazla mesai sınırını geçerse fazla mesai olur; şirket eki buna eklenir. İzin günü olan ayda (yıllık izin, bayram tatili, mazeret, ölüm, evlilik, babalık) şirket eki verilmez.</p>`;
   }
   function infoView() {
     const tx = (t, sub2) => `<div class="txt"><b>${esc(t)}</b>${sub2 ? `<span>${esc(sub2)}</span>` : ''}</div>`;
@@ -1067,9 +1084,9 @@ function WEBAPP(core, BOOT, ROLES) {
     };
     return topBar('Nasıl hesaplanır?', { back: 1, over: 'Formüller' })
       + secH('1 · Sayılan saat')
-      + card(tx(`Çalıştığın gün × ${num(st.shiftHours)} + yıllık izin günü × ${num(st.leaveHours)}`, 'Elle girdiğin saat kesintileri (geç kalma vb.) bu toplamdan düşülür.'))
+      + card(tx(`Çalıştığın gün × ${num(st.shiftHours)} + izin günü × ${num(st.leaveHours)}`, 'Elle girdiğin saat kesintileri (geç kalma vb.) bu toplamdan düşülür.'))
       + secH('2 · Fazla mesai')
-      + card(tx('Sayılan saat − fazla mesai sınırı + şirket eki', 'Yıllık izin olan ayda şirket eki verilmez. Sonuç eksiye düşerse fazla mesai 0 sayılır.'),
+      + card(tx('Sayılan saat − fazla mesai sınırı + şirket eki', 'İzin günü olan ayda şirket eki verilmez. Sonuç eksiye düşerse fazla mesai 0 sayılır.'),
         ruleRow(28), ruleRow(29), ruleRow(30), ruleRow(31))
       + secH('3 · Net maaş')
       + card(tx(`${tl(st.net)} + fazla mesai × ${tl(st.fmRate)} + bayram saati × ${tl(st.bayramRate)}`, 'Ek mesailer de fazla mesai ücretiyle ödenir. İcra kesintisi açıksa en son düşülür.'))
@@ -1140,7 +1157,7 @@ function WEBAPP(core, BOOT, ROLES) {
         row({ icon: 'reset', color: 'purple', title: 'Tanıtımı yeniden göster', sub: 'İlk açılıştaki tanıtım ekranları', act: 'A.showOnb()' }))
       + secH('Uygulama hakkında')
       + card(`<div class="txt"><span>MG Security PRO; vardiyalı çalışan özel güvenlik personeli ve vardiya amirleri için hazırlanmış bir maaş ve vardiya yönetimi uygulamasıdır.</span></div>`,
-        `<div class="txt"><span>Çalıştığın vardiya sayısını, yıllık izinlerini, bayram ve ek mesailerini girdiğinde; ayın gün sayısına göre fazla mesaini ve tahmini net maaşını hesaplar. Yıllık özet çıkarabilir, bordronla karşılaştırabilir ve PDF rapor olarak paylaşabilirsin.</span></div>`,
+        `<div class="txt"><span>Çalıştığın vardiya sayısını, izinlerini, bayram ve ek mesailerini girdiğinde; ayın gün sayısına göre fazla mesaini ve tahmini net maaşını hesaplar. Yıllık özet çıkarabilir, bordronla karşılaştırabilir ve PDF rapor olarak paylaşabilirsin.</span></div>`,
         `<div class="txt"><span>Vardiya bölümünde nöbet çizelgenin fotoğrafını eklersin; vardiyaların ve ekibin okunur, takvimde gösterilir, bildirim ve alarm kurulur, maaşın hesaplanır.</span></div>`)
       + secH('Önemli not')
       + notesCard(['Bu uygulamanın sonuçları tahminidir. Kesin tutar her zaman bordronda yazar.', 'Hesap kuralları (fazla mesai sınırı, şirket eki, kesinti) Ayarlar bölümünden işyerine göre değiştirilebilir.'])
@@ -1159,7 +1176,7 @@ function WEBAPP(core, BOOT, ROLES) {
       'Ayın gün sayısı (28–31) seçtiğin aya göre kendiliğinden ayarlanır.',
       '<b>Çalıştığın gün</b>’e o ay kaç gün (vardiya) çalıştığını gir. 24 saat çalıştığın günler 2 gün sayılır; bu yüzden toplam, ayın gün sayısını geçebilir. − ve + düğmelerini kullanabilir ya da sayıya dokunup klavyeyle yazabilirsin.',
       'Ücretsiz izin ya da rapor gibi çalışmadığın günleri hiçbir yere yazmana gerek yok; bu günleri çalıştığın gün sayısına katmaman yeterli.',
-      'Yıllık izin kullandıysan <b>Yıllık izin</b> gün sayısını gir. Her izin günü, ayarlardaki saat kadar (varsayılan 7,5 saat) çalışılmış sayılır.',
+      'İzin kullandıysan <b>İzin günü</b>ne dokun, türünü seçip gün sayısını gir (yıllık izin, bayram tatili, mazeret, ölüm…). Her izin günü, ayarlardaki saat kadar (varsayılan 7,5 saat) çalışılmış sayılır; yıllık izin dışındakiler yıllık izin hakkından düşmez.',
       'Bayramda çalıştıysan <b>Bayram mesaisi</b>’ne saatini yaz. Tam vardiya 11, arife 5,5 saattir; + düğmesi 5,5’er saat artırır.'],
       tip: 'Çizelge eklediysen vardiya, izin ve bayram sayıları kendiliğinden dolar. Bir sayıyı elle değiştirirsen senin yazdığın kalır; “Çizelgeye dön” ile geri alabilirsin.' },
     { icon: 'bolt', c: 'gold', t: 'Ek mesai ekleme', s: 'Ne mesaisi olduğunu yazarak', steps: [
@@ -1171,14 +1188,14 @@ function WEBAPP(core, BOOT, ROLES) {
     { icon: 'wallet', c: 'green', t: 'Sonucu anlama', s: 'Özet kart ve ayrıntılı döküm', steps: [
       'Mavi kart o ayın <b>tahmini net maaşını</b> gösterir. Altında fazla mesai, bayram ve ek mesai saatleri yazar.',
       '<b>Ayrıntılı döküm</b>’e dokununca hesabın adım adım nasıl yapıldığını görürsün: sayılan saat, fazla mesai sınırı, şirket eki ve her ödeme kalemi.',
-      'Fazla mesai şöyle bulunur: (çalışılan gün × vardiya saati + yıllık izin saati − saat kesintileri) − ayın fazla mesai sınırı + şirket eki.',
-      'Varsayılan kurallar: 28 çeken ay 180 sa sınır / +2 sa ek, 29 çeken ay 187,5 / +2, 30 çeken ay 195 / +5,5, 31 çeken ay 202,5 / +2. Yıllık izin olan ayda şirket eki verilmez. Kuralları Ayarlar → Ay kuralları’ndan değiştirebilirsin.'],
+      'Fazla mesai şöyle bulunur: (çalışılan gün × vardiya saati + izin saati − saat kesintileri) − ayın fazla mesai sınırı + şirket eki.',
+      'Varsayılan kurallar: 28 çeken ay 180 sa sınır / +2 sa ek, 29 çeken ay 187,5 / +2, 30 çeken ay 195 / +5,5, 31 çeken ay 202,5 / +2. İzin günü olan ayda şirket eki verilmez. Kuralları Ayarlar → Ay kuralları’ndan değiştirebilirsin.'],
       tip: 'Formüllerin tamamı ve örnek hesaplar Ayarlar → “Nasıl hesaplanır?” bölümünde.' },
     { icon: 'bank', c: 'teal', t: 'Bordroyla karşılaştırma', s: 'Hesabına yatan tutar', steps: [
       'Maaşın yattığında tutarı <b>Hesabına yatan tutar</b> alanına yaz.',
       'Mavi kartta yatan tutarla hesap arasındaki fark görünür. Ayrıntılı dökümde farkın kaç saat fazla mesaiye denk geldiği de yazar.',
       'Fark fazlaysa yeşil, eksikse kırmızı gösterilir.'],
-      tip: 'Fark çıkarsa önce bordrodaki fazla mesai saatini ve yıllık izin gün sayısını kontrol et.' },
+      tip: 'Fark çıkarsa önce bordrodaki fazla mesai saatini ve izin gün sayısını kontrol et.' },
     { icon: 'gavel', c: 'red', t: 'Kesintiler', s: 'Saat kesintisi ve icra', steps: [
       '<b>Saat kesintisi:</b> Geç kaldığın ya da erken çıktığın için saat kesildiyse Hesapla ekranındaki <b>Kesintiler</b> bölümünde “Saat kesintisi ekle”ye dokun. Sebebini (örn. Geç kalma) ve kaç saat kesildiğini yaz.',
       'Saat kesintisi sayılan çalışma saatinden düşülür, bu yüzden fazla mesain azalır. Dökümde ve PDF’te sebebiyle ayrı satırda görünür. Değiştirmek ya da silmek için üzerine dokun.',
@@ -1200,7 +1217,7 @@ function WEBAPP(core, BOOT, ROLES) {
       '<b>Paylaş</b>, hesabı WhatsApp ya da e-posta gibi uygulamalara düz metin olarak gönderir.'],
       tip: 'PDF’in başlığında adının ve görevinin görünmesi için Ayarlar’daki profil kartını doldur.' },
     { icon: 'tune', c: 'gray', t: 'Kuralları ayarlama', s: 'Vardiya saati ve ay kuralları', steps: [
-      'Ayarlar → <b>Hesap kuralları</b>’nda bir vardiyanın ve bir yıllık izin gününün kaç saat sayıldığını değiştirebilirsin.',
+      'Ayarlar → <b>Hesap kuralları</b>’nda bir vardiyanın ve bir izin gününün kaç saat sayıldığını değiştirebilirsin.',
       '<b>Ay kuralları</b>’nda 28, 29, 30 ve 31 çeken aylar için fazla mesai sınırını ve şirket ekini ayrı ayrı ayarlarsın.',
       'Kuralları değiştirmek biten aylarını değiştirmez.'],
       tip: 'Yanlış bir şey değiştirdiysen “Varsayılanlara dön” ücretleri ve kuralları ilk haline getirir; kayıtların silinmez.' },
@@ -1242,7 +1259,7 @@ function WEBAPP(core, BOOT, ROLES) {
   // ================= TANITIM (ilk açılış) =================
   const ONB = [
     { img: true, t: 'MG Security PRO’ya hoş geldin!', d: 'Özel güvenlik personeli için maaş ve vardiya yönetimi: vardiya, izin, bayram ve ek mesailerini hesaba katarak tahmini net maaşını hesaplar, nöbet çizelgeni takip eder.' },
-    { icon: 'calc', t: 'Ayını gir, maaşını gör', d: 'Çalıştığın gün, yıllık izin ve bayram mesaisini gir. Tahmini net maaşın sen yazarken anında hesaplanır.' },
+    { icon: 'calc', t: 'Ayını gir, maaşını gör', d: 'Çalıştığın gün, izin ve bayram mesaisini gir. Tahmini net maaşın sen yazarken anında hesaplanır.' },
     { icon: 'bolt', t: 'Ek mesailerini ekle', d: 'Etkinlik, maç ya da eğitim gibi ek mesailerini açıklamasıyla birlikte ekle; raporda ayrı ayrı görünsün.' },
     { icon: 'event', t: 'Vardiyaların cebinde', d: 'Nöbet çizelgenin fotoğrafını Vardiya sekmesine ekle: vardiyaların ve ekibin okunur, takvimde görünür, bildirim ve uyanma alarmı kurulur, maaşın kendiliğinden hesaplanır.' },
     { icon: 'chart', t: 'Raporla ve paylaş', d: 'Aylar Geçmiş’e kendiliğinden girer; yıllık özetini gör, bordronla karşılaştır ve tek dokunuşla PDF rapor oluştur.' },
@@ -1509,6 +1526,7 @@ function WEBAPP(core, BOOT, ROLES) {
       saveDraft(); refreshHero();
     },
     step(k, dir) {
+      if (k === 'izin') { A.izinS(); return; }
       const f = FIELDS[k];
       const cur = calc[k] || 0;
       let v = r2(cur + dir * f.step);
@@ -1569,6 +1587,24 @@ function WEBAPP(core, BOOT, ROLES) {
       if (Number.isNaN(v) || v < 0) return;
       if (v <= FIELDS[m[1]].max()) calc[m[1]] = r2(v);
       refreshHero();
+    },
+    // İzin türü ve gün sayısı
+    async izinS() {
+      const L = izTur(), v = {}, top = () => r2(Object.values(v).reduce((a, x) => a + x, 0));
+      for (const [k] of L) v[k] = 0;
+      if (calc.izinT) for (const k of Object.keys(calc.izinT)) v[k] = calc.izinT[k]; else if (calc.izin) v['Yİ'] = calc.izin; // türü yazılmamış eski girişler yıllık izindi
+      const satir = (k) => `<div class="row"><div class="row-t"><b>${esc(izAd(k))}</b></div><div class="stepper"><button class="st-b tap" data-k="${esc(k)}" data-n="-1" aria-label="Azalt">${ic('remove')}</button><b class="iz-v" data-v="${esc(k)}">${num(v[k])}</b><button class="st-b tap" data-k="${esc(k)}" data-n="1" aria-label="Artır">${ic('add')}</button></div></div>`;
+      const r = await sheet({ icon: 'beach', color: 'green', title: 'İzin günü', text: `Türünü seçip gün sayısını gir. Her gün ${num(cst().leaveHours)} saat sayılır.`,
+        content: `<div class="iz-l">${Object.keys(v).map(satir).join('')}</div>`, actions: [{ t: 'Vazgeç', v: 0 }, { t: 'Kaydet', v: 1, primary: true }],
+        init: (box) => box.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
+          const k = b.dataset.k, y = Math.max(0, r2(v[k] + +b.dataset.n));
+          if (+b.dataset.n > 0 && top() + 1 > calc.days) return;
+          v[k] = y; haptic(); box.querySelector(`[data-v="${k}"]`).textContent = num(y);
+        })) });
+      if (r.v !== 1) return;
+      const t = Object.fromEntries(Object.entries(v).filter((x) => x[1] > 0));
+      calc.izin = top(); if (calc.izin) calc.izinT = t; else delete calc.izinT;
+      saveDraft(); rerenderKeep();
     },
     async resetCalc() {
       const has = VD && VD.hasSheet(calc.year, calc.month);
@@ -1990,10 +2026,11 @@ function WEBAPP(core, BOOT, ROLES) {
           openMonth(y, m);
           calc.shifts = r2(clamp('shifts', Math.round(v.shifts || 0)));
           calc.izin = r2(clamp('izin', v.izin || 0));
+          if (calc.izin && v.izinT && izSum(v.izinT) === calc.izin) calc.izinT = { ...v.izinT }; else delete calc.izinT;
           calc.bayram = r2(clamp('bayram', v.bayram || 0));
           calc.fromSheet = new Date().toISOString();
           // çizelgeden gelen değerler hesapla birlikte saklanır; sonradan elle değiştirilip değiştirilmediği buradan anlaşılır
-          calc.auto = v.want ? { shifts: calc.shifts, izin: calc.izin, bayram: calc.bayram, w: v.want } : null;
+          calc.auto = v.want ? { shifts: calc.shifts, izin: calc.izin, bayram: calc.bayram, w: v.want, t: JSON.stringify(calc.izinT) } : null;
           saveDraft();
           if (v.quiet) return;
           ui.tab = 'calc'; ui.stacks.calc = []; haptic(); render('fade');

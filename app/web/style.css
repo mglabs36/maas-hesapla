@@ -1268,3 +1268,8 @@ html.android[data-glass] :is(.navbar,.menu,#snack){--glassBg:rgba(250,251,253,.7
 html.android.dark[data-glass] :is(.navbar,.menu,#snack){--glassBg:rgba(40,44,53,.72)}
 html.android[data-glass][data-layout] .navbar{background:var(--glassBg)}
 html.android[data-glass]:not(.dark) .sheet{--glassBg:#fafafc}html.android.dark[data-glass] .sheet{--glassBg:#22252c}
+/* izin türleri */
+.iz-not{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:10px 14px;width:calc(100% - 32px);border-radius:14px;background:var(--card2);color:var(--text2);font-size:13px;text-align:left}
+.iz-not span{flex:1;min-width:0}.iz-not .ic{width:18px;height:18px;flex:none}
+.iz-v{min-width:44px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.iz-l .row{padding-left:4px;padding-right:0}

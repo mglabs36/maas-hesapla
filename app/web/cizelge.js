@@ -29,7 +29,7 @@ function CIZELGE() {
   const sim = (a, b) => (!a && !b ? 1 : 1 - lev(a, b) / Math.max(a.length, b.length));
 
   // ----- Vardiya ve izin kodları -----
-  // kind: shift = çalışılan vardiya, izin = yıllık izin gibi sayılır, off = izinli gün, none = hesaba girmez
+  // kind: shift = çalışılan vardiya, izin = izin günü (7,5 saat sayılır), off = izinli gün, none = hesaba girmez
   const CODES = {
     '1': { t: 'Gündüz', kind: 'shift', s: '07:00', e: '19:00', c: 'day' },
     '2': { t: 'Gece', kind: 'shift', s: '19:00', e: '07:00', c: 'night' },
