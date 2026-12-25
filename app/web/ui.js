@@ -1596,15 +1596,16 @@ function WEBAPP(core, BOOT, ROLES) {
       if (calc.izinT) for (const k of Object.keys(calc.izinT)) v[k] = calc.izinT[k]; else if (calc.izin) v['Yİ'] = calc.izin; // türü yazılmamış eski girişler yıllık izindi
       const satir = (k) => `<div class="row"><div class="row-t"><b>${esc(izAd(k))}</b></div><div class="stepper"><button class="st-b tap" data-k="${esc(k)}" data-n="-1" aria-label="Azalt">${ic('remove')}</button><input class="iz-v" data-v="${esc(k)}" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(izAd(k))} gün sayısı" value="${num(v[k])}" onfocus="A.focusIn(this)" ${KEYS_DOWN}><button class="st-b tap" data-k="${esc(k)}" data-n="1" aria-label="Artır">${ic('add')}</button></div></div>`;
       const r = await sheet({ icon: 'beach', color: 'green', title: 'İzin günü', text: `Türünü seçip gün sayısını gir. Her gün ${num(cst().leaveHours)} saat sayılır.`,
-        content: `<div class="iz-l">${Object.keys(v).map(satir).join('')}</div>`, actions: [{ t: 'Vazgeç', v: 0 }, { t: 'Kaydet', v: 1, primary: true }],
+        content: `<div class="iz-l">${Object.keys(v).map(satir).join('')}</div><div class="err"></div>`, actions: [{ t: 'Vazgeç', v: 0 }, { t: 'Kaydet', v: 1, primary: true }],
         init: (box) => {
           box.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
+            box.querySelector('.err').classList.remove('on');
             const k = b.dataset.k, y = Math.max(0, r2((v[k] || 0) + +b.dataset.n));
             if (+b.dataset.n > 0 && top() + 1 > calc.days) return;
             v[k] = y || 0; haptic(); box.querySelector(`[data-v="${k}"]`).value = num(y);
           }));
           box.querySelectorAll('.iz-v').forEach((e) => {
-            e.addEventListener('input', () => { const y = e.value.trim() === '' ? 0 : parseNum(e.value); v[e.dataset.v] = Number.isNaN(y) || y < 0 ? NaN : r2(y); });
+            e.addEventListener('input', () => { box.querySelector('.err').classList.remove('on'); const y = e.value.trim() === '' ? 0 : parseNum(e.value); v[e.dataset.v] = Number.isNaN(y) || y < 0 ? NaN : r2(y); });
             e.addEventListener('blur', () => { if (!Number.isNaN(v[e.dataset.v])) e.value = num(v[e.dataset.v]); });
           });
         },
