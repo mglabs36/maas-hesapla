@@ -1,2 +1,3 @@
-Ücretleri elle tek tek girerken ileri bir ay seçilince öncekilerin eski hâline dönmesi düzeltildi.
-Art arda ücret girerken az önce seçtiğin ay hazır gelir.
+Vardiya amirleri için Personel işlemleri: nöbet değişimine uygun kişiler, talepler ve onay hatırlatma alarmı. Görünmesi için Ayarlar'da görevini Vardiya Amiri seç.
+Vardiya amirine nöbet değişiminde yalnız vardiya amirleri önerilir.
+Güvenlik müdürü artık ekipte de görünür; nöbet değişiminde önerilmez.

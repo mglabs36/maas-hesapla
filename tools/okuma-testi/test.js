@@ -123,6 +123,19 @@ const CASES = [
     if (errs.length) fail('sayfa hatası: ' + errs.join(' | '));
     await close();
   }
+  // Görevler: amirin nöbeti yalnız amirle değişir, müdür önerilmez ama ekipte görünür; talep alarmı yalnız amirde kurulur
+  for (const [rol, uygun, alarm] of [['Vardiya Amiri', ['ALİ KAYA'], 1], ['Özel Güvenlik Personeli', ['ALİ KAYA', 'CAN ARSLAN', 'NAZ TUNA'], 0], ['Güvenlik Müdürü', [], 0]]) {
+    const { pg, errs, close } = await open(`(() => { const n = new Date(), k = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'), say = (x) => { const c = {}; for (let d = 1; d <= new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate(); d++) c[d] = x; return c; };
+      window.Android = { caps: () => '{}', version: () => '1', haptic() {}, vardiyaSync() {} };
+      localStorage.setItem('maasHesap.v1', JSON.stringify({ settings: { onboarded: true, lookPicked: true, profile: { set: true, name: 'Deniz Yılmaz', role: '${rol}' } }, history: [], nextId: 1, vardiya: { name: 'DENİZ YILMAZ', notif: { on: false, alarmOn: false },
+        talep: [{ id: 'a', n: 'Can Arslan', tur: 'Yıllık izin', bas: (n.getFullYear() + 1) + '-02-15', bit: (n.getFullYear() + 1) + '-02-24', at: (n.getFullYear() + 1) + '-02-01', saat: '10:00', durum: '', olus: n.toISOString() }],
+        months: { [k]: { cells: say('1'), team: [{ n: 'ALİ KAYA', c: say('OFF'), role: 'Vardiya Amiri' }, { n: 'CAN ARSLAN', c: say('OFF'), role: '' }, { n: 'NAZ TUNA', c: say('OFF'), role: 'Sabit' }, { n: 'HALE ŞEN', c: say('3'), role: 'Güvenlik Müdürü', boss: true }, { n: 'EFE SAR', c: say('OFF'), role: 'Güvenlik Müdürü', boss: true }] } } } })); })()`);
+    const o = await pg.evaluate(async () => { const n = new Date(), k = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'), w = () => new Promise((r) => setTimeout(r, 400)); A.tab('shift'); await w();
+      const ekip = /HALE ŞEN \(Güvenlik Müdürü\)/.test(document.body.innerText), bolum = /Personel işlemleri/.test(document.body.innerText); A.push('v_swap', k); await w();
+      return { ekip, bolum, uygun: [...document.querySelectorAll('.v-swl .v-tn b')].map((x) => x.innerText).sort(), alarm: window.__VD.plan().alarms.filter((x) => /^Can Arslan: 15–24 Şubat \d+ yıllık izin talebi$/.test(x.title)).length }; });
+    const ok = o.ekip && o.bolum === !!alarm && o.alarm === alarm && JSON.stringify(o.uygun) === JSON.stringify(uygun); console.log(`Görev · ${rol}: ${ok ? 'tamam' : JSON.stringify(o)}`);
+    if (!ok) fail('görev kuralları: ' + rol); if (errs.length) fail('sayfa hatası: ' + errs.join(' | ')); await close();
+  }
   // Aylar birbirine karışmaz: her ayın hesabı ayrıdır, otomatik aktarma doğru aya yazar
   {
     const kur = (ek) => `(() => {

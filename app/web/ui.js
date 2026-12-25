@@ -1244,6 +1244,10 @@ function WEBAPP(core, BOOT, ROLES) {
       'Başka her şey için “Hey Siri, vardiyam soru sor” de ve sorunu söyle: “Bu ay kaç gece var”, “Yarın kimlerle çalışıyorum”, “Bayramda çalışıyor muyum”.',
       'Siri anlamazsa Ayarlar → <b>Siri</b> sayfasındaki dört adımı bir kez yap.',
     ] }] : []),
+    { icon: 'work', c: 'gold', t: 'Personel işlemleri', s: 'Vardiya amirleri için', steps: [
+      'Ayarlar’da adının altındaki görevi <b>Vardiya Amiri</b> seçince Vardiya sayfasının altında <b>Personel işlemleri</b> görünür.',
+      '<b>Nöbet değişimi:</b> Personeli ve günü seç; o gün nöbeti alabilecek kişiler dinlenme süreleriyle listelenir. Vardiya amirinin nöbeti yalnız vardiya amirleriyle, diğer personelin nöbeti sabitler ve amirlerle de değişebilir.',
+      '<b>Talepler:</b> Personeli ve talebini seç, tarihini ve alarm zamanını gir. O an gelince kimin ne istediğini yazan bir alarm çalar. Cevabı verince talebe dokunup Onaylandı ya da Onaylanmadı olarak işaretle.'] },
     { icon: 'upload', c: 'teal', t: 'Yedekleme ve yeni telefon', s: cloudOn() ? 'iCloud ve yedek dosyası' : 'Yedek dosyası ve geri yükleme', steps: [
       ...(cloudOn() ? ['Kayıtların iCloud’a kendiliğinden yedeklenir. Yeni telefonda aynı Apple hesabıyla uygulamayı açınca geri yüklemek isteyip istemediğin sorulur.', 'İstersen ayrıca dosyaya da yedek alabilirsin.'] : ['Kayıtların yalnızca bu telefonda durur. Uygulamayı kaldırırsan ya da telefonu sıfırlarsan silinir.']),
       'Ayarlar → <b>Dosyaya yedekle</b>’ye dokun. <b>Dosya olarak kaydet</b>’i seçersen yedek dosyasını (örn. Maas_Hesaplama_Yedek_2026-12-06.json) telefonunda istediğin klasöre ya da Google Drive’a kaydedersin. <b>Paylaş</b> ile dosyayı WhatsApp ya da e-postayla kendine de gönderebilirsin.',
@@ -1814,7 +1818,7 @@ function WEBAPP(core, BOOT, ROLES) {
       let v = await pickS({ title: 'Görevin', options: opts, value: cur });
       if (v === undefined) return;
       if (v === '__own') { v = await textS({ icon: 'shield', color: 'teal', title: 'Görev', label: 'Görevin', value: ROLES.includes(st.profile.role) ? '' : (st.profile.role || '') }); if (!v) return; }
-      A.setProfile('role', v); rerenderKeep();
+      A.setProfile('role', v); rerenderKeep(); if (VD) VD.sync();
     },
     async raise() {
       let factor = null;

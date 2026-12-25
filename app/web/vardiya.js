@@ -248,8 +248,11 @@ function VARDIYA(X) {
         if (dt > now) notifs.push({ id: `z${g}`, at: dt.getTime(), title: 'Uygulamayı güncelle', body: `Kurulum izni ${b.getDate()} ${AYLAR[b.getMonth()]} ${b.getFullYear()} tarihinde bitiyor. O güne kadar yeni sürüm kurulmazsa uygulama açılmaz.` });
       }
     }
+    // Personel talepleri (vardiya amiri): seçilen gün ve saatte alarm; vardiya alarmları kapalı olsa da çalar
+    const talepA = [];
+    if (amirim()) for (const t of bekleyen()) { const at = talepAn(t); if (!at || at <= now || talepA.length >= 20) continue; talepA.push(talepAlarm(t, at.getTime())); if (alarmKit()) notifs.push(talepBildirim(t, at.getTime())); }
     // aylık hatırlatmalar (yeni çizelge, yedek) her zaman kurulur; vardiya bildirimleri çoksa sınıra takılıp düşmez
-    const keep = notifs.filter((x) => 'rsz'.includes(x.id[0]));
+    const keep = notifs.filter((x) => 'rszt'.includes(x.id[0]));
     const bk = typeof X.backupRem === 'function' ? X.backupRem() : null;
     if (bk && bk.on) {
       const last = bk.last ? new Date(bk.last) : null;
@@ -270,7 +273,7 @@ function VARDIYA(X) {
       days.push({ date: `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`, code: code || '', t: d0 ? d0.t : '', kind: d0 ? d0.kind : '', c: d0 ? d0.c : '',
         start: t ? dateAt(dt.getFullYear(), dt.getMonth() + 1, dt.getDate(), t.s).getTime() : 0, end: t ? dateAt(dt.getFullYear(), dt.getMonth() + 1, dt.getDate(), t.e).getTime() : 0 });
     }
-    return { v: 1, name: myName(), updated: Date.now(), notifs: [...notifs.filter((x) => !keep.includes(x)).slice(0, 56 - keep.length), ...keep].sort((a, b) => a.at - b.at), alarms: alarms.slice(0, 40), days, snooze: n.snooze || 0, sound: n.alarmSound.id || 'default' };
+    return { v: 1, name: myName(), updated: Date.now(), notifs: [...notifs.filter((x) => !keep.includes(x)).slice(0, 56 - keep.length), ...keep].sort((a, b) => a.at - b.at), alarms: [...alarms.slice(0, 40 - talepA.length), ...talepA].sort((a, b) => a.at - b.at), days, snooze: n.snooze || 0, sound: n.alarmSound.id || 'default' };
   }
   // Siri'nin sorulara cevap verebilmesi için özet (yalnız telefonda saklanır; app/web/siri.js okur)
   function siriData() {
@@ -280,7 +283,7 @@ function VARDIYA(X) {
       const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), y = dt.getFullYear(), m = dt.getMonth() + 1, d = dt.getDate(), r = monthOf(y, m);
       if (!r || !r.team) continue;
       const mine = r.cells[d];
-      team[`${y}-${p2(m)}-${p2(d)}`] = r.team.filter((p) => p.c && p.c[d] && !isMe(p.n)).map((p) => { defs[p.c[d]] = 1; return [titleCase(p.n), p.c[d], !!(mine && !p.boss && def(mine).kind === 'shift' && overlaps(mine, p.c[d])), roleTag(p).trim()]; });
+      team[`${y}-${p2(m)}-${p2(d)}`] = r.team.filter((p) => p.c && p.c[d] && !isMe(p.n)).map((p) => { defs[p.c[d]] = 1; return [titleCase(p.n), p.c[d], !!(mine && def(mine).kind === 'shift' && overlaps(mine, p.c[d])), roleTag(p).trim()]; });
     }
     for (const k of Object.keys(defs)) { const x = def(k); defs[k] = { t: x.t, kind: x.kind, s: x.s || '', e: x.e || '', n: x.n || 1, parts: x.parts || null }; }
     for (const y of [now.getFullYear(), now.getFullYear() + 1]) { const H = C.holidays(y); for (const k of Object.keys(H)) hol[`${y}-${p2(H[k].m)}-${p2(H[k].d)}`] = H[k].t; }
@@ -301,17 +304,17 @@ function VARDIYA(X) {
   };
   // Bildirim ya da alarmın gelmesini engelleyen durumlar: [{ t, s, act }]
   function engeller() {
-    const n = V().notif, o = gercek, l = [];
-    if (!o || !(n.on || n.alarmOn)) return l;
-    if (o.auth === 'denied') l.push({ t: 'Bildirim izni kapalı', s: n.alarmOn && caps.alarm === 'android' ? 'Bildirimler gelmez, alarm çalarken kapatma ekranı açılmaz.' : 'Vardiya bildirimleri ve hatırlatmalar gelmez.', act: "A.vIzin('n')" });
-    if (n.alarmOn && o.alarmErr) l.push({ t: caps.alarm === 'android' ? 'Alarm izni eksik' : 'Alarmlar kurulu değil', s: o.alarmErr, act: "A.vIzin('a')" });
-    else if (n.alarmOn && caps.alarm !== 'notif' && typeof o.alarms === 'number' && o.alarms < o.istenen) l.push({ t: `${o.istenen} alarmdan ${o.alarms} tanesi kuruldu`, s: 'Telefon kalanları kurmadı. Dokununca yeniden denenir.', act: 'A.vYenidenKur()' });
+    const n = V().notif, o = gercek, l = [], ta = n.alarmOn || (amirim() && bekleyen().some((t) => talepAn(t) > new Date()));
+    if (!o || !(n.on || ta)) return l;
+    if (o.auth === 'denied') l.push({ t: 'Bildirim izni kapalı', s: ta && caps.alarm === 'android' ? 'Bildirimler gelmez, alarm çalarken kapatma ekranı açılmaz.' : 'Vardiya bildirimleri ve hatırlatmalar gelmez.', act: "A.vIzin('n')" });
+    if (ta && o.alarmErr) l.push({ t: caps.alarm === 'android' ? 'Alarm izni eksik' : 'Alarmlar kurulu değil', s: o.alarmErr, act: "A.vIzin('a')" });
+    else if (ta && caps.alarm !== 'notif' && typeof o.alarms === 'number' && o.alarms < o.istenen) l.push({ t: `${o.istenen} alarmdan ${o.alarms} tanesi kuruldu`, s: 'Telefon kalanları kurmadı. Dokununca yeniden denenir.', act: 'A.vYenidenKur()' });
     return l;
   }
   const gunAy = (t) => { const d = new Date(t); return `${d.getDate()} ${AYLAR[d.getMonth()]}`; };
   // Alarmların nereye kadar kurulu olduğu; sonraki ay eklenmemişse o ayın adı da yazılır
   function sonAlarm(P = plan()) {
-    const n = V().notif, a = P.alarms[P.alarms.length - 1], now = new Date();
+    const n = V().notif, a = P.alarms.filter((x) => x.id[0] === 'a').pop(), now = new Date();
     if (!n.alarmOn) return null;
     const nx = [0, 1, 2].map((k) => new Date(now.getFullYear(), now.getMonth() + k, 1)).find((d) => !monthOf(d.getFullYear(), d.getMonth() + 1));
     return { at: a ? a.at : 0, ay: nx ? AYLAR[nx.getMonth()] : '', kalan: a ? Math.ceil((a.at - now) / 86400000) : 0 };
@@ -430,7 +433,7 @@ function VARDIYA(X) {
     const hol = C.holidays(p.y);
     const now = new Date(); const todayD = now.getFullYear() === p.y && now.getMonth() + 1 === p.m ? now.getDate() : 0;
     const people = [{ n: titleCase(myName()) || 'Sen', c: r.cells, me: true, role: V().meRole || '' }, ...(r.team || []).map((x) => ({ n: x.n, c: x.c, role: x.role, boss: x.boss }))];
-    const ord = (x) => (x.boss ? 0 : x.role === 'Vardiya Amiri' ? 1 : x.role === 'Sabit' ? 2 : 3);
+    const ord = (x) => (isBoss(x) ? 0 : x.role === 'Vardiya Amiri' ? 1 : x.role === 'Sabit' ? 2 : 3);
     const GRP = ['Yönetim', 'Vardiya amirleri', 'Sabit gündüz', 'Personel'];
     people.sort((a, b) => ord(a) - ord(b) || a.n.localeCompare(b.n, 'tr'));
     const cnt = (c) => { const o = { g: 0, n: 0, t3: 0, off: 0, iz: 0 }; for (let d = 1; d <= N0; d++) { const k = c[d]; if (!k) continue; const q = gn(k); if (q.g || q.n || q.t3) { o.g += q.g; o.n += q.n; o.t3 += q.t3; } else if (def(k).kind === 'off') o.off++; else o.iz++; } return o; };
@@ -521,7 +524,7 @@ function VARDIYA(X) {
     h += `<div class="v-mbar">${iconBtn('chevL', 'A.vShift(-1)', 'Önceki ay', 'soft2')}<button class="tap v-mlab" onclick="A.vPickMonth()"><b>${esc(ymLabel(y, m))}</b>${ic('expand')}</button>${iconBtn('chevR', 'A.vShift(1)', 'Sonraki ay', 'soft2')}</div>`;
     if (!rec) {
       h += `<div class="card"><div class="empty">${tile('event', 'blue')}<b>${esc(ymLabel(y, m))} çizelgesi yok</b><span>Nöbet çizelgesinin fotoğrafını ekle; vardiyaların takvime işlenir, maaşın hesaplanır.</span>`
-        + `<div class="btn-row">${btn('Fotoğraftan ekle', 'A.vAdd()', 'primary', 'upload')}</div><button class="v-link tap" onclick="A.vManual(${y},${m})">Elle doldur</button></div></div>`;
+        + `<div class="btn-row">${btn('Fotoğraftan ekle', 'A.vAdd()', 'primary', 'upload')}</div><button class="v-link tap" onclick="A.vManual(${y},${m})">Elle doldur</button></div></div>` + persKart();
       return h;
     }
     const sm = summary(y, m);
@@ -541,7 +544,7 @@ function VARDIYA(X) {
     const k = ymKey(y, m), lb = leaveBalance();
     const T4 = [['event', 'Çizelge', `A.push('v_chart','${k}')`, 'blue'], ...(rec.team && rec.team.length ? [['person', 'Ekip', `A.push('v_team','${k}')`, 'purple']] : []),
       ['beach', lb ? `${lb.left} gün izin` : 'Yıllık izin', "A.push('v_leave')", 'green'], ['share', 'Paylaş', `A.vExport(${y},${m})`, 'teal']];
-    h += `<div class="qa v-qa n${T4.length}">${T4.map(([i, t, a, c]) => `<button class="qa-b tap" onclick="${a}">${tile(i, c)}<span>${esc(t)}</span></button>`).join('')}</div>`;
+    h += `<div class="qa v-qa n${T4.length}">${T4.map(([i, t, a, c]) => `<button class="qa-b tap" onclick="${a}">${tile(i, c)}<span>${esc(t)}</span></button>`).join('')}</div>` + persKart();
     if (!C.hasDini(y)) h += `<p class="foot">${y} yılının dini bayram tarihleri uygulamada yok.</p>`;
     else if (C.diniTahmin(y) && Object.values(C.holidays(y)).some((q) => q.m === m && /Ramazan|Kurban/.test(q.t))) h += `<p class="foot">${y} dini bayram tarihleri önceden hesaplandı; Diyanet takvimi açıklanınca bir gün değişebilir.</p>`;
     return h;
@@ -553,7 +556,7 @@ function VARDIYA(X) {
     const r = monthOf(y, m);
     const code = r && r.cells[d];
     if (!r || !code || def(code).kind !== 'shift' || !r.team || !r.team.length) return null;
-    const list = r.team.filter((p) => !p.boss && p.c && p.c[d] && !isMe(p.n) && overlaps(code, p.c[d])).map((p) => ({ n: p.n + roleTag(p), c: p.c[d] }));
+    const list = r.team.filter((p) => p.c && p.c[d] && !isMe(p.n) && overlaps(code, p.c[d])).map((p) => ({ n: p.n + roleTag(p), c: p.c[d] }));
     list.sort((a, b) => (a.c === code ? 0 : 1) - (b.c === code ? 0 : 1));
     return { code, list };
   }
@@ -2120,7 +2123,7 @@ function VARDIYA(X) {
     for (let i = 0; i < team.length; i++) for (let j = team.length - 1; j > i; j--) {
       if (!(sameP(team[i].n, team[j].n) || sameP(team[i].ocr, team[j].ocr))) continue;
       for (const d of Object.keys(team[j].c)) { const mc = mergeCode(team[i].c[d], team[j].c[d]); if (mc) team[i].c[d] = mc; }
-      if (!team[i].role && team[j].role) team[i].role = team[j].role;
+      if (!team[i].role && team[j].role) { team[i].role = team[j].role; team[i].boss = team[j].boss; }
       if (team[i].q && team[j].q) { team[i].q.g = [...new Set([...team[i].q.g, ...team[j].q.g])]; team[i].q.ok = team[i].q.ok && (team[j].q.ok || !team[j].q.tot); }
       team.splice(j, 1);
     }
@@ -2213,7 +2216,12 @@ function VARDIYA(X) {
   }
   const isBossRole = (r) => /M\W*[UÜ]+\W*D\W*[UÜ]+\W*R/.test(C.up(r || ''));
   const roleName = (r) => { const u = C.up(r || ''); return /M\W*U+\W*D\W*U+\W*R/.test(u) ? 'Güvenlik Müdürü' : /AM\W*I\W*R/.test(u) ? 'Vardiya Amiri' : /SAB\W*I\W*T|SASIF/.test(u) ? 'Sabit' : ''; };
-  const roleTag = (p) => (p && p.role === 'Vardiya Amiri' ? ' (Vardiya Amiri)' : '');
+  const AMIR = 'Vardiya Amiri', MUDUR = 'Güvenlik Müdürü';
+  const isBoss = (p) => !!p && (p.boss || p.role === MUDUR);
+  const roleTag = (p) => (isBoss(p) ? ` (${MUDUR})` : p && p.role === AMIR ? ` (${AMIR})` : '');
+  // Ayarlar'da seçilen görev (çizelgede yazan görev değil)
+  const gorevim = () => C.up((X.st().profile || {}).role || '').trim();
+  const amirim = () => gorevim() === C.up(AMIR), mudurum = () => gorevim() === C.up(MUDUR);
   const titleCase = (s) => String(s).toLocaleLowerCase('tr-TR').replace(/(^|\s)(\S)/g, (a, b, c) => b + c.toLocaleUpperCase('tr-TR'));
 
   // Fotoğraftan gün hücresi kesiti (kontrol ekranında okunan değerin altında görünür)
@@ -2522,12 +2530,12 @@ function VARDIYA(X) {
       G[grp].push(x);
     };
     if (r.cells[d]) put({ n: titleCase(myName()), c: r.cells[d], me: true, role: ui.meRole || V().meRole || '' });
-    for (const x of r.team || []) { if (x.boss) continue; const c = x.c && x.c[d]; if (c && !def(c).unknown) put({ n: x.n, c, role: x.role }); }
+    for (const x of r.team || []) { const c = x.c && x.c[d]; if (c && !def(c).unknown) put({ n: x.n, c, role: isBoss(x) ? MUDUR : x.role }); }
     // önceki günün 2+1'i: gündüz kısmı bugün
     if (d > 1) {
       const pv = (c) => c && def(c).po && def(c).po.includes(1);
       if (pv(r.cells[d - 1])) put({ n: titleCase(myName()), c: r.cells[d - 1], me: true, role: ui.meRole || V().meRole || '', off: 1 });
-      for (const x of r.team || []) { if (!x.boss && pv(x.c && x.c[d - 1])) put({ n: x.n, c: x.c[d - 1], role: x.role, off: 1 }); }
+      for (const x of r.team || []) { if (pv(x.c && x.c[d - 1])) put({ n: x.n, c: x.c[d - 1], role: isBoss(x) ? MUDUR : x.role, off: 1 }); }
     }
     const dt = new Date(p.y, p.m - 1, d);
     const hol = C.holidays(p.y)[`${p.m}-${d}`];
@@ -2538,16 +2546,16 @@ function VARDIYA(X) {
     if (hol) h += `<p class="v-hol solo">${ic('star')}${esc(hol.t)}${hol.k === 'h' ? ' (13:00’ten sonra)' : ''}</p>`;
     const sec = (title, sub0, list) => {
       if (!list.length) return '';
-      const rows = list.sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || (b.role === 'Vardiya Amiri' ? 1 : 0) - (a.role === 'Vardiya Amiri' ? 1 : 0) || String(a.c).localeCompare(String(b.c)) || a.n.localeCompare(b.n, 'tr')).map((x) => {
+      const rows = list.sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || (b.role === AMIR ? 1 : 0) - (a.role === AMIR ? 1 : 0) || (b.role === MUDUR ? 1 : 0) - (a.role === MUDUR ? 1 : 0) || String(a.c).localeCompare(String(b.c)) || a.n.localeCompare(b.n, 'tr')).map((x) => {
         const t = times(x.c);
         const hrs = t ? `${fmtHM(t.s)}–${fmtHM(t.e)}` : def(x.c).t;
-        return `<div class="v-trow${x.me ? ' me' : ''}"><span class="v-av ${codeCls(x.of || x.c)}">${esc(initials(x.n))}</span><div class="v-tn"><b>${esc(x.n)}${x.me ? ' <em class="you">sen</em>' : ''}</b><span>${x.role === 'Vardiya Amiri' ? '(Vardiya Amiri) · ' : x.role === 'Sabit' ? 'Sabit · ' : ''}${esc(hrs)}${x.of ? ' · 24 saat' : ''}</span></div>${chip(x.of || x.c)}</div>`;
+        return `<div class="v-trow${x.me ? ' me' : ''}"><span class="v-av ${codeCls(x.of || x.c)}">${esc(initials(x.n))}</span><div class="v-tn"><b>${esc(x.n)}${x.me ? ' <em class="you">sen</em>' : ''}</b><span>${x.role === AMIR || x.role === MUDUR ? `(${x.role}) · ` : x.role === 'Sabit' ? 'Sabit · ' : ''}${esc(hrs)}${x.of ? ' · 24 saat' : ''}</span></div>${chip(x.of || x.c)}</div>`;
       }).join('');
       return secH(title, `<em>${list.length} kişi${sub0 ? ' · ' + sub0 : ''}</em>`) + `<div class="card v-tlist">${rows}</div>`;
     };
     h += sec('Gündüz', '1 ve 3', G.day) + sec('Gece', '2', G.night) + sec('OFF', '', G.off) + sec('Diğer', 'izin / rapor', G.other);
     setTimeout(() => { const el = document.querySelector('#v_tdays .on'); if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
-    return h + '<p class="foot">Gündüze 1, OR (oryantasyon) ve 3 (07:00–17:00), geceye 2 kodlu çalışanlar sayılır. 24 saat (1+2) çalışan iki listede de, kendi saatleriyle görünür. Güvenlik müdürü bu listede gösterilmez, çizelge tablosunda görünür.</p>';
+    return h + '<p class="foot">Gündüze 1, OR (oryantasyon) ve 3 (07:00–17:00), geceye 2 kodlu çalışanlar sayılır. 24 saat (1+2) çalışan iki listede de, kendi saatleriyle görünür.</p>';
   }
   // ===== Nöbet değişimine uygun kişiler =====
   // Bir gün için boşta olanlar ve karşı vardiyada olanlar; önceki / sonraki vardiyayla arasındaki dinlenme hesaplanır.
@@ -2571,41 +2579,152 @@ function VARDIYA(X) {
     return { before: a ? (t.s - a.e) / 60 : null, after: b ? (b.s - t.e) / 60 : null, pc: a && a.c, nc: b && b.c };
   }
   const MINREST = 11; // iki vardiya arasında en az dinlenme (İş Kanunu)
-  function swapList(y, m, d) {
-    const r = monthOf(y, m), mine = r && r.cells[d]; if (!r || !mine || def(mine).kind !== 'shift') return null;
-    const out = { mine, free: [], tired: [], other: [] };
-    for (const p of r.team || []) {
-      if (p.boss || isMe(p.n)) continue;
+  // Görev bu ayın çizelgesinde okunamadıysa kişinin öteki aylardaki görevine bakılır
+  const roleOf = (p) => { if (isBoss(p)) return MUDUR; if (p.role) return p.role; for (const k of Object.keys(V().months).sort().reverse()) { const q = findName(V().months[k].team || [], p.n, (z) => z.n); if (q && (q.role || q.boss)) return isBoss(q) ? MUDUR : q.role; } return ''; };
+  // who: nöbeti değişecek kişi (null: sen). Vardiya amirinin nöbetini yalnız vardiya amiri alabilir; öteki personel için
+  // sabitler ve amirler de önerilir. Güvenlik müdürü hiçbir değişimde yer almaz.
+  // Senin görevin Ayarlar'dan, ötekilerin görevi çizelgeden bilinir.
+  function swapList(y, m, d, who = null) {
+    const r = monthOf(y, m); if (!r) return null;
+    const ekip = (r.team || []).filter((p) => !isMe(p.n)), kisi = who === null ? { n: null, c: r.cells } : findName(ekip, who, (q) => q.n);
+    const mine = kisi && kisi.c && kisi.c[d]; if (!mine || def(mine).kind !== 'shift') return null;
+    const rol = who === null ? (amirim() ? AMIR : mudurum() ? MUDUR : '') : roleOf(kisi);
+    const out = { mine, rol, free: [], tired: [], other: [] };
+    if (rol === MUDUR) return out;
+    const aday = ekip.filter((p) => p !== kisi).map((p) => ({ n: p.n, ad: p.n, c: p.c, role: roleOf(p) }));
+    if (who !== null && !mudurum()) aday.push({ n: null, ad: `${titleCase(myName()) || 'Sen'} (sen)`, c: r.cells, role: amirim() ? AMIR : '' });
+    for (const p of aday) {
+      if (p.role === MUDUR || (rol === AMIR && p.role !== AMIR)) continue;
       const c = p.c && p.c[d], k = c ? def(c).kind : null, q = restOf(p.n, y, m, d, mine);
       const bad = (q.before != null && q.before < MINREST) || (q.after != null && q.after < MINREST);
       const why = [q.before != null && q.before < MINREST ? (q.before <= 0 ? `önceki gün ${def(q.pc).t.toLocaleLowerCase('tr-TR')} vardiyasından çıkıyor` : `önce yalnız ${num(q.before)} saat dinlenir`) : '', q.after != null && q.after < MINREST ? (q.after <= 0 ? `ertesi gün ${def(q.nc).t.toLocaleLowerCase('tr-TR')} vardiyası var` : `sonra yalnız ${num(q.after)} saat dinlenir`) : ''].filter(Boolean).join(' · ');
-      if (k === 'off') (bad ? out.tired : out.free).push({ n: p.n, role: p.role, c, why });
+      if (k === 'off') (bad ? out.tired : out.free).push({ n: p.ad, role: p.role, c, why });
       else if (k === 'shift' && !def(c).parts && !overlaps(c, mine)) {
-        const me = restOf(null, y, m, d, c), mb = (me.before != null && me.before < MINREST) || (me.after != null && me.after < MINREST);
-        out.other.push({ n: p.n, role: p.role, c, why: [why, mb ? 'senin dinlenmen de yetmiyor' : ''].filter(Boolean).join(' · '), bad: bad || mb });
+        const me = restOf(kisi.n, y, m, d, c), mb = (me.before != null && me.before < MINREST) || (me.after != null && me.after < MINREST);
+        out.other.push({ n: p.ad, role: p.role, c, why: [why, mb ? (who === null ? 'senin dinlenmen de yetmiyor' : `${titleCase(kisi.n)} için dinlenme yetmiyor`) : ''].filter(Boolean).join(' · '), bad: bad || mb });
       }
     }
     out.other.sort((a, b) => (a.bad ? 1 : 0) - (b.bad ? 1 : 0));
     return out;
   }
+  const gunSeridi = (p, cells, d, act) => {
+    setTimeout(() => { const el = document.querySelector('#v_tdays .on'); if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
+    return `<div class="v-tdays" id="v_tdays">${Array.from({ length: C.daysIn(p.y, p.m) }, (_, i) => { const x = new Date(p.y, p.m - 1, i + 1), c = cells[i + 1]; return `<button class="tap${i + 1 === d ? ' on' : ''}${(x.getDay() + 6) % 7 >= 5 ? ' we' : ''}" onclick="${act}(${i + 1})"><em>${DSH[(x.getDay() + 6) % 7]}</em><b>${i + 1}</b><i class="${c ? codeCls(c) : ''}"></i></button>`; }).join('')}</div>`;
+  };
+  // Gösterilecek gün: seçilmemişse bugünden sonraki ilk vardiya
+  const ilkVardiya = (p, cells, d0) => {
+    const N0 = C.daysIn(p.y, p.m), now = new Date(), td = now.getFullYear() === p.y && now.getMonth() + 1 === p.m ? now.getDate() : 1;
+    let d = d0 || 0; if (!d) for (d = td; d <= N0 && !(cells[d] && def(cells[d]).kind === 'shift'); d++); return d > N0 ? td : d;
+  };
+  function swapBody(p, d, who) {
+    const S = swapList(p.y, p.m, d, who), ad = who === null ? '' : titleCase(who);
+    if (!S) return `<div class="card"><div class="empty">${tile('event', 'gray')}<b>${who === null ? 'Bu gün çalışmıyorsun' : `${esc(ad)} bu gün çalışmıyor`}</b><span>Değiştirmek istediğin vardiya gününü yukarıdan seç.</span></div></div>`;
+    if (S.rol === MUDUR) return `<div class="card"><div class="empty">${tile('swap', 'gray')}<b>Nöbet değişimi önerilmez</b><span>Güvenlik müdürü için nöbet değişimi yapılmaz.</span></div></div>`;
+    const o = S.other.filter((x) => !x.bad).length;
+    let h = card(row({ lead: chip(S.mine), title: `${who === null ? 'Senin vardiyan' : ad}: ${label(S.mine)}`, sub: [S.free.length ? `${S.free.length} kişi boşta` : '', o ? (who === null ? `${o} kişiyle karşılıklı değişebilirsin` : `${o} kişiyle karşılıklı değişebilir`) : ''].filter(Boolean).join(' · ') || (S.rol === AMIR ? 'Bu gün için uygun vardiya amiri görünmüyor' : 'Bu gün için uygun kimse görünmüyor') }));
+    const sec = (t, sub0, l, cls) => (l.length ? secH(t, `<em>${l.length} kişi${sub0 ? ` · ${sub0}` : ''}</em>`) + `<div class="card v-tlist v-swl">${l.map((x) => `<div class="v-trow"><span class="v-av ${cls || codeCls(x.c)}">${esc(initials(x.n))}</span><div class="v-tn"><b>${esc(x.n)}</b><span>${esc([x.role === AMIR || x.role === 'Sabit' ? x.role : '', x.why].filter(Boolean).join(' · ') || (x.c === 'OFF' ? 'O gün izinli' : label(x.c)))}</span></div>${chip(x.c)}</div>`).join('')}</div>` : '');
+    h += sec('Uygun', 'o gün boşta', S.free, 'k-off') + sec('Karşılıklı değişilebilir', 'diğer vardiyada', S.other.filter((x) => !x.bad)) + sec('Boşta ama dinlenmesi yetmez', '', S.tired, 'k-other') + sec('Diğer vardiyada, dinlenme yetmez', '', S.other.filter((x) => x.bad), 'k-other');
+    return h + `<p class="foot">${S.rol === AMIR ? 'Vardiya amirinin nöbeti yalnız çizelgede görevi vardiya amiri olanlarla değişir. ' : ''}İki vardiya arasında en az ${MINREST} saat dinlenme aranır. İzinli (Yİ, Üİ …) ve raporlu kişiler gösterilmez. Liste kayıtlı çizelgeye göredir${amirim() ? '.' : '; son kararı amirinle netleştir.'}</p>`;
+  }
   function swapView(arg) {
     const [ym, d0] = String(arg || '').split('|'), p = ymParse(ym), r = V().months[ym];
     if (!r) return topBar('Nöbet değişimi', { back: true });
-    const N0 = C.daysIn(p.y, p.m), isS = (d) => r.cells[d] && def(r.cells[d]).kind === 'shift';
-    const now = new Date(), td = now.getFullYear() === p.y && now.getMonth() + 1 === p.m ? now.getDate() : 1;
-    let d = ui.swapYm === arg && ui.swapDay ? ui.swapDay : +d0 || 0;
-    if (!d) for (d = td; d <= N0 && !isS(d); d++);
-    if (d > N0) d = td;
+    const d = ilkVardiya(p, r.cells, ui.swapYm === arg && ui.swapDay ? ui.swapDay : +d0 || 0);
     ui.swapYm = arg; ui.swapDay = d;
-    const S = swapList(p.y, p.m, d), dt = new Date(p.y, p.m - 1, d);
-    let h = topBar(`${d} ${AYLAR[p.m - 1]} ${DAYS[dt.getDay()]}`, { back: true, over: 'Nöbet değişimine uygun kişiler' });
-    h += `<div class="v-tdays" id="v_tdays">${Array.from({ length: N0 }, (_, i) => { const x = new Date(p.y, p.m - 1, i + 1), c = r.cells[i + 1]; return `<button class="tap${i + 1 === d ? ' on' : ''}${(x.getDay() + 6) % 7 >= 5 ? ' we' : ''}" onclick="A.vSwapDay(${i + 1})"><em>${DSH[(x.getDay() + 6) % 7]}</em><b>${i + 1}</b><i class="${c ? codeCls(c) : ''}"></i></button>`; }).join('')}</div>`;
-    setTimeout(() => { const el = document.querySelector('#v_tdays .on'); if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
-    if (!S) return h + `<div class="card"><div class="empty">${tile('event', 'gray')}<b>Bu gün çalışmıyorsun</b><span>Değiştirmek istediğin vardiya gününü yukarıdan seç.</span></div></div>`;
-    h += card(row({ lead: chip(S.mine), title: `Senin vardiyan: ${label(S.mine)}`, sub: (() => { const o = S.other.filter((x) => !x.bad).length; return [S.free.length ? `${S.free.length} kişi boşta` : '', o ? `${o} kişiyle karşılıklı değişebilirsin` : ''].filter(Boolean).join(' · ') || 'Bu gün için uygun kimse görünmüyor'; })() }));
-    const sec = (t, sub0, l, cls) => (l.length ? secH(t, `<em>${l.length} kişi${sub0 ? ` · ${sub0}` : ''}</em>`) + `<div class="card v-tlist v-swl">${l.map((x) => `<div class="v-trow"><span class="v-av ${cls || codeCls(x.c)}">${esc(initials(x.n))}</span><div class="v-tn"><b>${esc(x.n)}</b><span>${esc([x.role === 'Vardiya Amiri' || x.role === 'Sabit' ? x.role : '', x.why].filter(Boolean).join(' · ') || (x.c === 'OFF' ? 'O gün izinli' : label(x.c)))}</span></div>${chip(x.c)}</div>`).join('')}</div>` : '');
-    h += sec('Uygun', 'o gün boşta', S.free, 'k-off') + sec('Karşılıklı değişilebilir', 'diğer vardiyada', S.other.filter((x) => !x.bad)) + sec('Boşta ama dinlenmesi yetmez', '', S.tired, 'k-other') + sec('Diğer vardiyada, dinlenme yetmez', '', S.other.filter((x) => x.bad), 'k-other');
-    return h + `<p class="foot">İki vardiya arasında en az ${MINREST} saat dinlenme aranır. İzinli (Yİ, Üİ …) ve raporlu kişiler gösterilmez. Liste kayıtlı çizelgeye göredir; son kararı amirinle netleştir.</p>`;
+    return topBar(`${d} ${AYLAR[p.m - 1]} ${DAYS[new Date(p.y, p.m - 1, d).getDay()]}`, { back: true, over: 'Nöbet değişimine uygun kişiler' })
+      + gunSeridi(p, r.cells, d, 'A.vSwapDay') + swapBody(p, d, null);
+  }
+
+  // =================== PERSONEL İŞLEMLERİ (Ayarlar'da görevi Vardiya Amiri olanlarda) ===================
+  // Talep: { id, n: kişi, tur, bas, bit: 'YYYY-AA-GG', at, saat: hatırlatma günü ve saati, not, durum: '' | 'ok' | 'red', olus }
+  const TALEP = [['Yıllık izin', 'beach', 'green'], ['Nöbet değişimi', 'swap', 'purple'], ['OFF isteği', 'event', 'blue'], ['Ücretsiz izin', 'beach', 'gold'], ['Ölüm izni', 'beach', 'gray'], ['Doğum izni', 'beach', 'gray'], ['Evlilik izni', 'beach', 'gray'], ['Babalık izni', 'beach', 'gray']];
+  const TEKGUN = ['Nöbet değişimi', 'OFF isteği'];
+  const talepler = () => { const v = V(); if (!Array.isArray(v.talep)) v.talep = []; return v.talep; };
+  const talepAn = (t) => { const d = parseYmd(t.at); return d ? dateAt(d.getFullYear(), d.getMonth() + 1, d.getDate(), C.hm(t.saat) || 0) : null; };
+  const bekleyen = () => talepler().filter((t) => !t.durum).sort((a, b) => (talepAn(a) || 0) - (talepAn(b) || 0));
+  const talepGun = (t) => { const a = parseYmd(t.bas), b = parseYmd(t.bit || t.bas); return a && b ? Math.round((b - a) / 86400000) + 1 : 0; };
+  // “15–24 Şubat”, “28 Şubat – 3 Mart”; başka yılsa yıl da yazılır
+  function talepAralik(t) {
+    const a = parseYmd(t.bas), b = parseYmd(t.bit || t.bas); if (!a || !b) return '';
+    const yl = b.getFullYear() !== new Date().getFullYear() ? ` ${b.getFullYear()}` : '', g = (x) => `${x.getDate()} ${AYLAR[x.getMonth()]}`;
+    return +a === +b ? g(a) + yl : a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? `${a.getDate()}–${g(b)}${yl}` : `${g(a)}${a.getFullYear() !== b.getFullYear() ? ` ${a.getFullYear()}` : ''} – ${g(b)}${yl}`;
+  }
+  const talepAd = (t) => { const k = t.tur.toLocaleLowerCase('tr-TR').replace(/^off /, 'OFF '); return /(talebi|talep|isteği|istek)$/.test(k) ? k : `${k} talebi`; };
+  const talepBaslik = (t) => `${t.n}: ${talepAralik(t)} ${talepAd(t)}`;
+  const talepDetay = (t) => { const g = talepGun(t), o = new Date(t.olus); return [`${t.n}, ${talepAralik(t)} ${g > 1 ? `tarihleri arasında (${g} gün)` : 'için'} ${talepAd(t)} iletmişti. Onay bekliyor.`, t.not ? `Not: ${t.not}` : '', `Talebin kaydedildiği gün: ${o.getDate()} ${AYLAR[o.getMonth()]} ${o.getFullYear()}`].filter(Boolean).join('\n'); };
+  const talepAlarm = (t, at) => { const n = V().notif; return { id: `t${t.id}`, at, title: talepBaslik(t), body: talepDetay(t), cap: 'TALEP HATIRLATMASI', code: '', kind: '', color: 'leave', snooze: n.snooze || 0, sound: n.alarmSound.id || 'default', vol: n.alarmVol, ramp: !!n.alarmRamp, vib: n.alarmVib !== false, team: '' }; };
+  // iPhone'un alarm ekranında yalnız başlık görünür; ayrıntı aynı anda bildirim olarak da gelir
+  const talepBildirim = (t, at) => ({ id: `t${t.id}`, at, title: 'Talep hatırlatması', sub: talepBaslik(t), body: talepDetay(t) });
+  const alarmKit = () => caps.alarm !== 'android' && caps.alarm !== 'notif';
+  // Talep girilecek ve nöbeti değişecek kişiler: ekibi kayıtlı en yeni çizelge
+  function personel(mudurDa) {
+    const k = Object.keys(V().months).sort().reverse().find((x) => (V().months[x].team || []).length); if (!k) return [];
+    const o = { [AMIR]: 0, Sabit: 1, '': 2, [MUDUR]: 3 };
+    return V().months[k].team.filter((p) => !isMe(p.n)).map((p) => ({ n: titleCase(p.n), role: roleOf(p) })).filter((p) => mudurDa || p.role !== MUDUR).sort((a, b) => o[a.role] - o[b.role] || a.n.localeCompare(b.n, 'tr'));
+  }
+  const persCard = (l, act) => card(...l.map((p, i) => row({ lead: `<span class="v-av k-other">${esc(initials(p.n))}</span>`, title: p.n, sub: p.role, act: `${act}(${i})` })));
+  const persBos = () => `<div class="card"><div class="empty">${tile('person', 'gray')}<b>Kayıtlı ekip yok</b><span>Nöbet çizelgesinin fotoğrafını ekleyince personel burada sıralanır.</span></div></div>`;
+  const persKart = () => { if (!amirim()) return ''; const b = bekleyen(), g = b.filter((t) => talepAn(t) <= new Date()).length; return '<div class="gap"></div>' + card(row({ icon: 'work', color: 'gold', title: 'Personel işlemleri', sub: g ? `${g} talep cevap bekliyor` : b.length ? `Nöbet değişimi ve talepler · ${b.length} bekleyen` : 'Nöbet değişimi ve talepler', act: "A.push('v_pers')" })); };
+  function persView() {
+    const b = bekleyen().length;
+    return topBar('Personel işlemleri', { back: true }) + card(
+      row({ icon: 'swap', color: 'purple', title: 'Nöbet değişimi', sub: 'Personeli ve günü seç, uygun kişileri gör', act: "A.push('v_pswap')" }),
+      row({ icon: 'work', color: 'gold', title: 'Talepler', sub: b ? `${b} bekleyen talep` : 'İzin ve diğer talepler, onay hatırlatması', act: "A.push('v_talep')" }));
+  }
+  function persSwapView() {
+    ui.pers = personel(false);
+    return topBar('Nöbet değişimi', { back: true, over: 'Personel seç' }) + (ui.pers.length ? persCard(ui.pers, 'A.vPersSec') : persBos());
+  }
+  function persSwapDay() {
+    const S = ui.ps; if (!S) return topBar('Nöbet değişimi', { back: true });
+    const p = ymParse(S.ym), r = V().months[S.ym], q = r && findName((r.team || []).filter((x) => !isMe(x.n)), S.n, (x) => x.n);
+    let h = topBar(S.n, { back: true, over: 'Nöbet değişimine uygun kişiler' })
+      + `<div class="v-mbar">${iconBtn('chevL', 'A.vPersAy(-1)', 'Önceki ay', 'soft2')}<div class="v-mlab"><b>${esc(ymLabel(p.y, p.m))}</b></div>${iconBtn('chevR', 'A.vPersAy(1)', 'Sonraki ay', 'soft2')}</div>`;
+    if (!q) return h + `<div class="card"><div class="empty">${tile('event', 'gray')}<b>${r ? 'Bu ayın çizelgesinde adı yok' : `${esc(ymLabel(p.y, p.m))} çizelgesi yok`}</b><span>Uygun kişiler kayıtlı çizelgeden bulunur.</span></div></div>`;
+    S.d = ilkVardiya(p, q.c, S.d);
+    const c = q.c[S.d];
+    h += gunSeridi(p, q.c, S.d, 'A.vPersGun') + secH(`${S.d} ${AYLAR[p.m - 1]} ${DAYS[new Date(p.y, p.m - 1, S.d).getDay()]}`) + swapBody(p, S.d, S.n);
+    return h + (c && def(c).kind === 'shift' ? `<div class="btn-row">${btn('Talep olarak kaydet', 'A.vPersTalep()', 'ghost', 'bolt')}</div>` : '');
+  }
+  const talepRow = (t) => { const k = TALEP.find((x) => x[0] === t.tur) || ['', 'edit', 'blue'], an = talepAn(t), gec = !t.durum && an && an <= new Date(), g = talepGun(t);
+    return row({ icon: k[1], color: t.durum === 'red' ? 'red' : k[2], title: t.n, sub: `${talepAralik(t)} · ${t.tur}${g > 1 ? ` · ${g} gün` : ''}${t.durum ? ` · ${t.durum === 'ok' ? 'Onaylandı' : 'Onaylanmadı'}` : an ? ` · ${gec ? 'Hatırlatma geldi, cevap bekliyor' : `Alarm ${gunAy(an)} ${t.saat}`}` : ''}`, cls: 'v-ml', act: `A.vTalep('${esc(t.id)}')` }); };
+  function talepView() {
+    const b = bekleyen(), s = talepler().filter((t) => t.durum).sort((x, y) => (x.bas < y.bas ? 1 : -1)).slice(0, 30);
+    ui.pers = personel(true);
+    return topBar('Talepler', { back: true }) + uyariKart(engeller())
+      + (b.length ? secH('Bekleyen talepler', `<em>${b.length}</em>`) + card(...b.map(talepRow)) : '')
+      + secH('Yeni talep', '<em>personel seç</em>') + (ui.pers.length ? persCard(ui.pers, 'A.vTalepYeni') : '') + '<div class="gap"></div>' + card(row({ icon: 'add', color: 'blue', title: 'Listede olmayan biri', sub: 'Adını kendin yaz', act: 'A.vTalepYeni(-1)' }))
+      + (s.length ? secH('Sonuçlananlar') + card(...s.map(talepRow)) : '')
+      + secH('Alarm') + card(row({ icon: 'bolt', color: 'gold', title: 'Alarmı test et', sub: '15 saniye sonra örnek talep alarmı çalar', act: "A.vTest('t')" }))
+      + '<p class="foot">Alarm seçtiğin gün ve saatte çalar, kimin ne istediğini yazar. Vardiya alarmların kapalı olsa da çalar; ses ve erteleme süresi alarm ayarlarındaki gibidir. Onaylanan talep çizelgeye kendiliğinden işlenmez.</p>';
+  }
+  // Talep girme ve düzenleme penceresi
+  async function talepForm(t, yeni) {
+    const tek = TEKGUN.includes(t.tur), now = new Date();
+    const giris = (id, ad, tip, v) => `<label class="field"><span class="f-l">${ad}</span><span class="inp"><input id="${id}" type="${tip}" value="${esc(v || '')}"></span></label>`;
+    // hazır gelen hatırlatma: talebin ayının 1'i; o gün geçtiyse yarın
+    const once = (bas) => { const d = parseYmd(bas), y = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1); if (!d) return ''; const a = new Date(d.getFullYear(), d.getMonth(), 1); return ymd(a > now ? a : y); };
+    let elle = !yeni;
+    const al = (box) => { const g = (id) => { const e = box.querySelector(id); return e ? e.value.trim() : ''; }; const bas = g('#vt_b'); return { bas, bit: tek ? bas : g('#vt_s') || bas, at: g('#vt_a'), saat: g('#vt_h'), not: g('#vt_n') }; };
+    const r = await sheet({ icon: (TALEP.find((x) => x[0] === t.tur) || ['', 'edit'])[1], color: 'gold', title: t.n, text: `${t.tur.charAt(0).toLocaleUpperCase('tr-TR')}${t.tur.slice(1)}`,
+      content: (tek ? giris('vt_b', 'Hangi gün', 'date', t.bas) : `<div class="f-two">${giris('vt_b', 'Başlangıç', 'date', t.bas)}${giris('vt_s', 'Bitiş', 'date', t.bit)}</div>`)
+        + `<div class="f-two">${giris('vt_a', 'Alarm günü', 'date', t.at || once(t.bas))}${giris('vt_h', 'Alarm saati', 'time', t.saat || '10:00')}</div>` + field('vt_n', 'Not (isteğe bağlı)', t.not || '', '', 'text') + '<div class="err"></div>',
+      actions: [CANCEL, { t: 'Kaydet', v: 1, primary: true }],
+      init: (box) => {
+        const b = box.querySelector('#vt_b'), e = box.querySelector('#vt_s'), a = box.querySelector('#vt_a');
+        a.addEventListener('input', () => { elle = true; });
+        box.addEventListener('input', () => box.querySelector('.err').classList.remove('on'));
+        b.addEventListener('change', () => { if (e && (!e.value || e.value < b.value)) e.value = b.value; if (!elle && b.value) a.value = once(b.value); });
+      },
+      validate: (box, v) => { if (v !== 1) return null; const x = al(box), an = talepAn(x); return !parseYmd(x.bas) ? 'Tarihi seç.' : x.bit < x.bas ? 'Bitiş, başlangıçtan önce olamaz.' : !an || !x.saat ? 'Alarm günü ve saatini seç.' : an <= new Date() ? 'Alarm zamanı geçmiş; ileri bir zaman seç.' : null; } });
+    if (r.v !== 1) return false;
+    Object.assign(t, al(r.box)); t.durum = '';
+    const L = talepler(); if (!L.includes(t)) L.push(t);
+    X.persist();
+    window.__vardiyaPerm = (ok) => { window.__vardiyaPerm = null; if (ok === false || ok === 'false') alertS('Alarm izni yok', 'Talep kaydedildi ama alarmın çalabilmesi için telefonun Ayarlar bölümünden MG Security PRO’ya izin ver.', 'info', 'red'); sync(); };
+    nat('alarmPerm'); sync();
+    snack(`Alarm: ${gunAy(talepAn(t))} ${t.saat}`, null, null, 'bolt');
+    return true;
   }
   // ===== Kim kaç gün çalıştı =====
   // Kayıtlı çizelgelerden kişi başına gündüz (1, 3, OR) ve gece (2) sayısı; 24 saat iki tarafa da yazılır.
@@ -2657,6 +2776,10 @@ function VARDIYA(X) {
   }
   function sub(v, arg) {
     if (v === 'v_swap') return swapView(arg);
+    if (v === 'v_pers') return persView();
+    if (v === 'v_pswap') return persSwapView();
+    if (v === 'v_pswapd') return persSwapDay();
+    if (v === 'v_talep') return talepView();
     if (v === 'v_stats') return statsView(arg);
     if (v === 'v_review') return reviewView();
     if (v === 'v_codes') return codesView();
@@ -2784,6 +2907,33 @@ function VARDIYA(X) {
     vShift(dl) { let { y, m } = curYm(); m += dl; if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; } ui.ym = ymKey(y, m); haptic(); X.rerender(); },
     async vPickMonth() { const { y, m } = curYm(); const s = await monthS(y, m); if (s) { ui.ym = ymKey(s.y, s.m); X.rerender(); } },
     vSwapDay(d) { ui.swapDay = d; haptic(); X.rerender(); },
+    // ----- Personel işlemleri -----
+    vPersSec(i) {
+      const p = (ui.pers || [])[i]; if (!p) return; const n = new Date(), k = Object.keys(V().months).sort(), b = ymKey(n.getFullYear(), n.getMonth() + 1);
+      ui.ps = { n: p.n, ym: V().months[b] ? b : k[k.length - 1], d: 0 }; X.push('v_pswapd');
+    },
+    vPersGun(d) { ui.ps.d = d; haptic(); X.rerender(); },
+    vPersAy(k) { const p = ymParse(ui.ps.ym), d = new Date(p.y, p.m - 1 + k, 1); ui.ps.ym = ymKey(d.getFullYear(), d.getMonth() + 1); ui.ps.d = 0; haptic(); X.rerender(); },
+    async vPersTalep() { const S = ui.ps, p = ymParse(S.ym); if (await talepForm({ id: Date.now().toString(36), n: S.n, tur: 'Nöbet değişimi', bas: ymd(new Date(p.y, p.m - 1, S.d)), olus: new Date().toISOString() }, true)) X.rerender(); },
+    async vTalepYeni(i) {
+      let n = i >= 0 && (ui.pers || [])[i] ? ui.pers[i].n : null;
+      if (!n) { n = await textS({ icon: 'person', color: 'gold', title: 'Talep eden kişi', label: 'Ad soyad', validate: (v) => (v.trim().length < 3 ? 'Adını ve soyadını yaz.' : null) }); if (!n) return; n = titleCase(n.trim()); }
+      let tur = await pickS({ title: `${n} ne istiyor?`, options: [...TALEP.map((x) => ({ v: x[0], t: x[0] })), { v: '__elle', t: 'Başka bir talep yaz' }] });
+      if (!tur) return;
+      if (tur === '__elle') { tur = await textS({ icon: 'edit', color: 'gold', title: 'Talep', label: 'Ne istiyor?', ph: 'Örn. Vardiya grubu değişikliği', validate: (v) => (v.trim().length < 2 ? 'Talebi yaz.' : v.trim().length > 60 ? 'En fazla 60 karakter.' : null) }); if (!tur) return; }
+      if (await talepForm({ id: Date.now().toString(36), n, tur, bas: '', olus: new Date().toISOString() }, true)) X.rerender();
+    },
+    async vTalep(id) {
+      const L = talepler(), t = L.find((x) => x.id === id); if (!t) return;
+      const v = await pickS({ title: talepBaslik(t) + (t.not ? ` · ${t.not}` : ''), value: t.durum || undefined, options: [{ v: 'ok', t: 'Onaylandı' }, { v: 'red', t: 'Onaylanmadı' }, { v: 'duz', t: 'Düzenle' }, ...(t.durum ? [] : [{ v: 'test', t: 'Bu talebin alarmını test et' }]), { v: 'sil', t: 'Sil' }] });
+      if (!v) return;
+      if (v === 'test') { act.vTest('t', id); return; }
+      if (v === 'duz') { if (await talepForm(t, false)) X.rerender(); return; }
+      const eski = t.durum, i = L.indexOf(t);
+      if (v === 'sil') L.splice(i, 1); else t.durum = v;
+      X.persist(); sync(); X.rerender();
+      snack(v === 'sil' ? 'Talep silindi' : v === 'ok' ? 'Onaylandı olarak işaretlendi' : 'Onaylanmadı olarak işaretlendi', 'Geri al', () => { if (v === 'sil') talepler().splice(i, 0, t); else t.durum = eski; X.persist(); sync(); X.rerender(); }, 'check');
+    },
     vStat(k, v) {
       const S = ui.stat; if (!S) return; haptic();
       if (k === 'go') { if (S.seg === 'year') S.y += v; else { const dt = new Date(S.y, S.m - 1 + v, 1); S.y = dt.getFullYear(); S.m = dt.getMonth() + 1; } S.open = null; } else S[k] = v;
@@ -3082,8 +3232,19 @@ function VARDIYA(X) {
       if (!(await confirmS('Geçmiş temizlensin mi?', 'Bütün değişiklik kayıtları silinir. Takvimdeki vardiyalar değişmez.', 'Temizle', true, 'del'))) return;
       V().log = []; V().swaps = []; save(); X.rerender();
     },
-    vTest(kind) {
+    vTest(kind, id) {
       const P = plan();
+      if (kind === 't') {
+        const b = new Date(), g = (k) => ymd(new Date(b.getFullYear(), b.getMonth() + 2, k)), at = Date.now() + 15000;
+        const t = talepler().find((x) => x.id === id) || bekleyen()[0] || { id: 'x', n: (personel(false)[0] || { n: 'Örnek Personel' }).n, tur: 'Yıllık izin', bas: g(15), bit: g(24), olus: b.toISOString() };
+        const son = `test${Date.now()}`;
+        P.alarms = [{ ...talepAlarm(t, at), id: son }, ...P.alarms].slice(0, 40); if (alarmKit()) P.notifs.unshift({ ...talepBildirim(t, at), id: son });
+        testCb = (o) => { if (o.alarmErr) alertS('Alarm kurulamadı', o.alarmErr, 'info', 'red'); else if (o.auth === 'denied') alertS('İzin kapalı', 'Telefonun Ayarlar › Bildirimler › MG Security PRO bölümünden bildirimlere izin ver.', 'info', 'red'); };
+        nat('vardiyaSync', JSON.stringify(P));
+        snack('15 saniye içinde talep alarmı çalmalı · ekranı kilitleyip bekleyebilirsin', null, null, 'bolt');
+        setTimeout(sync, 45000);
+        return;
+      }
       const at = Date.now() + (kind === 'a' ? 15000 : 10000);
       const item = { id: 'test' + kind + Date.now(), at, title: kind === 'a' ? 'Deneme alarmı' : 'Yarın gündüz vardiyan var', sub: kind === 'a' ? 'Gündüz vardiyası · 07:00–19:00' : 'Deneme bildirimi · 07:00–19:00', body: kind === 'a' ? 'Vardiya alarmı çalışıyor. Ertelemek ya da kapatmak için düğmeleri kullan.' : 'Gündüz vardiyası 07:00–19:00 saatleri arasında.\nBildirimler bu şekilde görünecek.', code: '1', color: def('1').c || 'day', kind: 'shift', team: (() => { const s0 = status(); const x = s0.next || s0.cur; if (!x) return ''; const t = teamOn(x.y, x.m, x.d); return t ? t.list.map((p) => p.n).slice(0, 12).join(', ') : ''; })() , ...(kind === 'a' ? { snooze: V().notif.snooze || 0, sound: V().notif.alarmSound.id || 'default' } : {}) };
       if (kind === 'a') P.alarms.unshift(item); else P.notifs.unshift(item);

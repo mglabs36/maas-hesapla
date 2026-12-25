@@ -1274,3 +1274,5 @@ html.android[data-glass]:not(.dark) .sheet{--glassBg:#fafafc}html.android.dark[d
 .iz-v{width:52px;height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:center;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .iz-v:focus{outline:2px solid var(--brand);outline-offset:-2px}
 .iz-l .row{padding-left:4px;padding-right:0}
+
+.f-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f-two>.field{min-width:0;margin-bottom:12px}.f-two .inp{padding:0 12px}.f-two input{width:100%;font-size:16px;-webkit-appearance:none;appearance:none;text-align:left}.f-two input::-webkit-date-and-time-value{text-align:left}

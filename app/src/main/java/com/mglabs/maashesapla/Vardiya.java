@@ -102,6 +102,7 @@ public final class Vardiya {
         i.putExtra("vol", n.optInt("vol", 100));
         i.putExtra("team", n.optString("team", ""));
         i.putExtra("teamT", n.optString("teamT", ""));
+        i.putExtra("cap", n.optString("cap", ""));
         i.putExtra("ramp", n.optBoolean("ramp", false));
         i.putExtra("vib", n.optBoolean("vib", true));
         return i;
@@ -269,6 +270,7 @@ public final class Vardiya {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH_LIVE) : new Notification.Builder(c);
         PendingIntent screen = alarmScreen(c, 4999, in);
         b.setSmallIcon(R.drawable.ic_mono).setContentTitle(in.getStringExtra("title")).setContentText(in.getStringExtra("body"))
+                .setStyle(new Notification.BigTextStyle().bigText(in.getStringExtra("body")))
                 .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(screen).setFullScreenIntent(screen, true)
                 .setLargeIcon(badge(in.getStringExtra("code"), in.getStringExtra("color"))).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setColor(Color.parseColor("#46699C"));

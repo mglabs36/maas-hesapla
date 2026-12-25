@@ -103,7 +103,9 @@ public class AlarmActivity extends Activity {
         col1.setGravity(Gravity.CENTER_HORIZONTAL);
         col1.setPadding(dp(24), dp(56), dp(24), dp(24));
 
-        TextView cap = tv("VARDİYA ALARMI", 13, Color.parseColor("#9FB3D1"), true);
+        String ust = in.getStringExtra("cap");
+        boolean talep = ust != null && !ust.isEmpty(); // personel talebi: bütün ayrıntı görünsün
+        TextView cap = tv(talep ? ust : "VARDİYA ALARMI", 13, Color.parseColor("#9FB3D1"), true);
         cap.setLetterSpacing(0.18f);
         col1.addView(cap);
         clock = tv("", 76, Color.WHITE, false);
@@ -129,7 +131,7 @@ public class AlarmActivity extends Activity {
         col1.addView(t);
         if (body != null && !body.isEmpty()) {
             TextView bd = tv(body, 16, Color.parseColor("#C9D6EA"), false);
-            bd.setMaxLines(3); bd.setEllipsize(TextUtils.TruncateAt.END);
+            bd.setMaxLines(talep ? 12 : 3); bd.setEllipsize(TextUtils.TruncateAt.END);
             col1.addView(bd);
         }
         String team = in.getStringExtra("team");
