@@ -77,10 +77,11 @@ function WEBAPP(core, BOOT, ROLES) {
   const today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; };
   const timeTR = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const dateTR = (iso) => { const d = iso ? new Date(iso) : new Date(); const p = (x) => String(x).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
-  const IZ_AD = { 'Yİ': 'Yıllık izin', BT: 'Bayram tatili', 'Mİ': 'Mazeret izni', 'Öİ': 'Ölüm izni', 'Eİ': 'Evlilik izni', 'Bİ': 'Babalık izni' };
+  const IZ_AD = { 'Yİ': 'Yıllık izin', BT: 'Bayram tatili', 'Öİ': 'Ölüm izni', 'Dİ': 'Doğum izni', 'Eİ': 'Evlilik izni', 'Bİ': 'Babalık izni' };
+  const IZ_ESKI = { 'Mİ': 'Mazeret izni' }; // artık seçilemez; eski kayıtlarda adı görünsün
   const izTur = () => (VD ? VD.izinTur() : Object.entries(IZ_AD)); // [[kod, ad]]
   const izSum = (t) => r2(Object.values(t || {}).reduce((a, x) => a + (Number(x) || 0), 0));
-  const izAd = (k) => (izTur().find((x) => x[0] === k) || [k, IZ_AD[k] || k])[1];
+  const izAd = (k) => (izTur().find((x) => x[0] === k) || [k, IZ_AD[k] || IZ_ESKI[k] || k])[1];
   // "2 yıllık izin, 1 bayram tatili"; türü bilinmiyorsa "3 izin günü"
   const izText = (d) => (!d.izin ? '' : d.izinT && izSum(d.izinT) === d.izin ? [...new Set([...izTur().map((x) => x[0]), ...Object.keys(d.izinT)])].map((k) => [k, d.izinT[k]]).filter((x) => x[1] > 0).map(([k, v]) => `${num(v)} ${izAd(k).toLocaleLowerCase('tr-TR')}`).join(', ') : `${num(d.izin)} izin günü`);
   const sumEk = (list) => r2((list || []).reduce((a, x) => a + (Number(x && x.h) || 0), 0));
@@ -1066,7 +1067,7 @@ function WEBAPP(core, BOOT, ROLES) {
       const r = ruleFor(st, days);
       h += secH(`${days} gün çeken ay`) + card(...Object.keys(RULE_NAMES).filter((k) => k !== 'drop').map((k) => row({ title: RULE_NAMES[k][0], sub: RULE_NAMES[k][1], act: `A.editRule(${days},'${k}')`, trail: `<span class="val">${num(r[k])} sa</span>` })));
     }
-    return h + `<p class="foot">Sayılan saat, ayın fazla mesai sınırını geçerse fazla mesai olur; şirket eki buna eklenir. İzin günü olan ayda (yıllık izin, bayram tatili, mazeret, ölüm, evlilik, babalık) şirket eki verilmez.</p>`;
+    return h + `<p class="foot">Sayılan saat, ayın fazla mesai sınırını geçerse fazla mesai olur; şirket eki buna eklenir. İzin günü olan ayda (yıllık izin, bayram tatili, ölüm, doğum, evlilik, babalık) şirket eki verilmez.</p>`;
   }
   function infoView() {
     const tx = (t, sub2) => `<div class="txt"><b>${esc(t)}</b>${sub2 ? `<span>${esc(sub2)}</span>` : ''}</div>`;
@@ -1176,7 +1177,7 @@ function WEBAPP(core, BOOT, ROLES) {
       'Ayın gün sayısı (28–31) seçtiğin aya göre kendiliğinden ayarlanır.',
       '<b>Çalıştığın gün</b>’e o ay kaç gün (vardiya) çalıştığını gir. 24 saat çalıştığın günler 2 gün sayılır; bu yüzden toplam, ayın gün sayısını geçebilir. − ve + düğmelerini kullanabilir ya da sayıya dokunup klavyeyle yazabilirsin.',
       'Ücretsiz izin ya da rapor gibi çalışmadığın günleri hiçbir yere yazmana gerek yok; bu günleri çalıştığın gün sayısına katmaman yeterli.',
-      'İzin kullandıysan <b>İzin günü</b>ne dokun, türünü seçip gün sayısını gir (yıllık izin, bayram tatili, mazeret, ölüm…). Her izin günü, ayarlardaki saat kadar (varsayılan 7,5 saat) çalışılmış sayılır; yıllık izin dışındakiler yıllık izin hakkından düşmez.',
+      'İzin kullandıysan <b>İzin günü</b>ne dokun, türünü seçip gün sayısını gir (yıllık izin, bayram tatili, ölüm, doğum…). Her izin günü, ayarlardaki saat kadar (varsayılan 7,5 saat) çalışılmış sayılır; yıllık izin dışındakiler yıllık izin hakkından düşmez.',
       'Bayramda çalıştıysan <b>Bayram mesaisi</b>’ne saatini yaz. Tam vardiya 11, arife 5,5 saattir; + düğmesi 5,5’er saat artırır.'],
       tip: 'Çizelge eklediysen vardiya, izin ve bayram sayıları kendiliğinden dolar. Bir sayıyı elle değiştirirsen senin yazdığın kalır; “Çizelgeye dön” ile geri alabilirsin.' },
     { icon: 'bolt', c: 'gold', t: 'Ek mesai ekleme', s: 'Ne mesaisi olduğunu yazarak', steps: [
@@ -1593,14 +1594,21 @@ function WEBAPP(core, BOOT, ROLES) {
       const L = izTur(), v = {}, top = () => r2(Object.values(v).reduce((a, x) => a + x, 0));
       for (const [k] of L) v[k] = 0;
       if (calc.izinT) for (const k of Object.keys(calc.izinT)) v[k] = calc.izinT[k]; else if (calc.izin) v['Yİ'] = calc.izin; // türü yazılmamış eski girişler yıllık izindi
-      const satir = (k) => `<div class="row"><div class="row-t"><b>${esc(izAd(k))}</b></div><div class="stepper"><button class="st-b tap" data-k="${esc(k)}" data-n="-1" aria-label="Azalt">${ic('remove')}</button><b class="iz-v" data-v="${esc(k)}">${num(v[k])}</b><button class="st-b tap" data-k="${esc(k)}" data-n="1" aria-label="Artır">${ic('add')}</button></div></div>`;
+      const satir = (k) => `<div class="row"><div class="row-t"><b>${esc(izAd(k))}</b></div><div class="stepper"><button class="st-b tap" data-k="${esc(k)}" data-n="-1" aria-label="Azalt">${ic('remove')}</button><input class="iz-v" data-v="${esc(k)}" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(izAd(k))} gün sayısı" value="${num(v[k])}" onfocus="A.focusIn(this)" ${KEYS_DOWN}><button class="st-b tap" data-k="${esc(k)}" data-n="1" aria-label="Artır">${ic('add')}</button></div></div>`;
       const r = await sheet({ icon: 'beach', color: 'green', title: 'İzin günü', text: `Türünü seçip gün sayısını gir. Her gün ${num(cst().leaveHours)} saat sayılır.`,
         content: `<div class="iz-l">${Object.keys(v).map(satir).join('')}</div>`, actions: [{ t: 'Vazgeç', v: 0 }, { t: 'Kaydet', v: 1, primary: true }],
-        init: (box) => box.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
-          const k = b.dataset.k, y = Math.max(0, r2(v[k] + +b.dataset.n));
-          if (+b.dataset.n > 0 && top() + 1 > calc.days) return;
-          v[k] = y; haptic(); box.querySelector(`[data-v="${k}"]`).textContent = num(y);
-        })) });
+        init: (box) => {
+          box.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
+            const k = b.dataset.k, y = Math.max(0, r2((v[k] || 0) + +b.dataset.n));
+            if (+b.dataset.n > 0 && top() + 1 > calc.days) return;
+            v[k] = y || 0; haptic(); box.querySelector(`[data-v="${k}"]`).value = num(y);
+          }));
+          box.querySelectorAll('.iz-v').forEach((e) => {
+            e.addEventListener('input', () => { const y = e.value.trim() === '' ? 0 : parseNum(e.value); v[e.dataset.v] = Number.isNaN(y) || y < 0 ? NaN : r2(y); });
+            e.addEventListener('blur', () => { if (!Number.isNaN(v[e.dataset.v])) e.value = num(v[e.dataset.v]); });
+          });
+        },
+        validate: (box, x) => (x !== 1 ? null : Object.values(v).some((x) => Number.isNaN(x)) ? 'Gün sayısını rakamla yaz.' : top() > calc.days ? `Toplam izin ${calc.days} günü geçemez (şu an ${num(top())}).` : null) });
       if (r.v !== 1) return;
       const t = Object.fromEntries(Object.entries(v).filter((x) => x[1] > 0));
       calc.izin = top(); if (calc.izin) calc.izinT = t; else delete calc.izinT;

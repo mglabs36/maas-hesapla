@@ -1271,5 +1271,6 @@ html.android[data-glass]:not(.dark) .sheet{--glassBg:#fafafc}html.android.dark[d
 /* izin türleri */
 .iz-not{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:10px 14px;width:calc(100% - 32px);border-radius:14px;background:var(--card2);color:var(--text2);font-size:13px;text-align:left}
 .iz-not span{flex:1;min-width:0}.iz-not .ic{width:18px;height:18px;flex:none}
-.iz-v{min-width:44px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.iz-v{width:52px;height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:center;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.iz-v:focus{outline:2px solid var(--brand);outline-offset:-2px}
 .iz-l .row{padding-left:4px;padding-right:0}

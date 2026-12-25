@@ -98,7 +98,7 @@ function VARDIYA(X) {
     if (!base && !o) return { t: code || '?', kind: 'none', c: 'unk', unknown: true };
     return { ...(base || { c: 'other' }), ...(o || {}) };
   }
-  const codeList = () => [...new Set([...Object.keys(C.CODES), ...Object.keys(V().codes)])].filter((k) => !(V().codes[k] && V().codes[k].hidden));
+  const codeList = () => [...new Set([...Object.keys(C.CODES), ...Object.keys(V().codes)])].filter((k) => !(V().codes[k] && V().codes[k].hidden) && !(C.CODES[k] && C.CODES[k].gizli));
   const monthOf = (y, m) => V().months[ymKey(y, m)] || null;
   const cellOf = (y, m, d) => { const dt = new Date(y, m - 1, d); const r = monthOf(dt.getFullYear(), dt.getMonth() + 1); return r ? r.cells[dt.getDate()] || null : null; };
   const times = (code) => { const d = def(code); if (d.kind !== 'shift') return null; const s = C.hm(d.s), e = C.hm(d.e); if (s == null || e == null) return null; return { s, e: e <= s ? e + 1440 : e }; };
@@ -1252,7 +1252,7 @@ function VARDIYA(X) {
       });
     }
     if (!NATIVE && window.Tesseract) {
-      if (!webWorker) { webWorker = await window.Tesseract.createWorker('eng'); await webWorker.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123OFYIDRUMBEİÜÖ.' }); }
+      if (!webWorker) { webWorker = await window.Tesseract.createWorker('eng'); await webWorker.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123OFYIDRUMBEGTİÜÖ.' }); }
       const { data } = await webWorker.recognize(canvas);
       return (data.words || []).map((x) => ({ t: x.text, x: x.bbox.x0, y: x.bbox.y0, w: x.bbox.x1 - x.bbox.x0, h: x.bbox.y1 - x.bbox.y0 }));
     }
@@ -1405,7 +1405,12 @@ function VARDIYA(X) {
         for (let q = d; q <= e; q++) { n[cl[q]] = (n[cl[q]] || 0) + 1; if (!G[q]) sure[cl[q]] = (sure[cl[q]] || 0) + 1; }
         const ks = Object.keys(n);
         let top = ks.sort((a, b) => (sure[b] || 0) - (sure[a] || 0) || n[b] - n[a])[0];
-        if (ks.length === 1 && e === d && famTop[f] && famTop[f] !== top) top = famTop[f];
+        if (ks.length === 1 && e === d) {
+          // tek başına duran hücre: önce kişinin kendi satırında çoğunlukta olan, yoksa fotoğraf genelinde en çok okunan kod
+          const m = {}; for (let q = 1; q <= N0; q++) if (q !== d && FAM[cl[q]] === f) m[cl[q]] = (m[cl[q]] || 0) + 1;
+          const own = Object.keys(m).sort((a, b) => m[b] - m[a])[0];
+          top = (own && m[own] >= 3 ? own : famTop[f]) || top;
+        }
         const share = (n[top] || 0) / (e - d + 1);
         for (let q = d; q <= e; q++) {
           runOf[q] = { len: e - d + 1, share, top };
@@ -1535,6 +1540,11 @@ function VARDIYA(X) {
         G[d] = true;
       }
     }
+    // Aynı fotoğrafta hem Üİ hem Öİ varsa noktaları karışabilir: iki okumanın birlikte göstermediği tek günler işaretlenir
+    const U = ['Üİ', 'Öİ']; if (U.every((k) => rows.some((R) => Object.values(R.r.cells).includes(k)))) for (const R of rows) {
+      const cl = R.r.cells, cs = byRow.get(R) || {};
+      for (let d = 1; d <= N0; d++) { const k = cl[d]; if (U.includes(k) && cl[d - 1] !== k && cl[d + 1] !== k && reads(cs[d]).filter((v) => v === k).length < 2) R.r.guess[d] = true; }
+    }
   }
   // Satır toplamları tutuyor mu?
   const rowOk = (r) => C.totalOf(r.totals) != null && C.fits(r.cells, r.totals);
@@ -1572,6 +1582,8 @@ function VARDIYA(X) {
           const swap13 = want && over && kd(want) === 'g' && kd(over) === 'g';
           if (R.r.verified && !(swap13 && cur === over && reads(c).filter((z) => z === cur).length < 2)) continue;
           if (over ? cur !== over : isShift(cur)) continue;
+          // harfli kod (MG, Bİ, Dİ …) açıkça okunmuş ve hiçbir okuma vardiya göstermiyorsa toplam tutmasa da yazı geçerlidir
+          if (want && cur && c.first === cur && (isLeave(cur) || c.code === cur) && !reads(c).some((v) => v !== cur)) continue;
           const rd = [...reads(c), c.syn, c.gTop].filter(Boolean);
           let to = want;
           if (!to) { to = rd.find((v) => isLeave(v) || v === 'OFF') || null; }
@@ -1586,8 +1598,9 @@ function VARDIYA(X) {
         const q = cand[0], G = q.R.r.guess = q.R.r.guess || {};
         if (q.to) q.R.r.cells[d] = q.to; else delete q.R.r.cells[d];
         // satır + gün toplamı birlikte tutuyorsa vardiya kesindir; izin türü ya da tek toplam kaldıysa kontrol edilir
-        if (q.to && isShift(q.to) && q.fit === true) delete G[d]; else G[d] = true;
-        if (q.fit === true) { q.R.r.verified = true; for (let e = 1; e <= N0; e++) if (isShift(q.R.r.cells[e])) delete G[e]; }
+        const kesin = q.to && isShift(q.to) && q.fit === true && (q.ev || !reads(q.c).length); // hiçbir okumanın göstermediği vardiya, yazılı koda rağmen konuyorsa sorulur
+        if (kesin) delete G[d]; else G[d] = true;
+        if (q.fit === true) { q.R.r.verified = true; for (let e = 1; e <= N0; e++) if (isShift(q.R.r.cells[e]) && (e !== d || kesin)) delete G[e]; }
       }
     }
     // Üç sayımı da tutan günde tek şüpheli hücre bir vardiya ise o hücre de kanıtlanmıştır
@@ -1814,6 +1827,8 @@ function VARDIYA(X) {
       const cl = R.r.cells; if (!Object.values(cl).includes('BT')) continue;
       for (const d of Object.keys(cl)) if (cl[d] === 'Bİ' && (cl[+d - 1] === 'BT' || cl[+d + 1] === 'BT')) cl[d] = 'BT';
     }
+    // “Mİ” diye bir kod yok: Yİ'nin yanlış okunmasıdır; kontrol için işaretlenir
+    for (const R of rows) for (const d of Object.keys(R.r.cells)) if (R.r.cells[d] === 'Mİ') { R.r.cells[d] = 'Yİ'; R.r.guess[d] = true; }
     // 4) Ekip isimleri: isim sütunu bütün olarak kesilir, temizlenir (siyah-beyaz, çizgisiz) ve yeniden okunur;
     //    ilk okumada kaçan ad / soyad tamamlanır.
     if ((ocrOk || hasTess())) {

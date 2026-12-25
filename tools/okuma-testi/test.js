@@ -12,12 +12,16 @@ const CNT = { 1: '6667888866888886676777667666666', 2: '6'.repeat(31), 3: '00010
 const ORDER = [D.ben, ...D.dogru.map((_, i) => i).filter((i) => i !== D.ben)]; // uygulama önce kullanıcının satırını işler
 
 // wrong: en çok kaç yanlış, silent: bunlardan kaçı işaretsiz olabilir, guess: doğru ama turuncu, me: kullanıcının satırında yanlış
+const EK = [[1, 6, 'M.G', 'MG'], [2, 13, 'MG', 'MG'], [5, 6, 'D.İ', 'Dİ'], [5, 7, 'Dİ', 'Dİ'], [16, 6, 'Ö.İ', 'Öİ'], [16, 7, 'Öİ', 'Öİ'], [16, 8, 'Ö.İ', 'Öİ'], [14, 8, 'B.İ', 'Bİ'], [14, 15, 'Bİ', 'Bİ'], [4, 6, 'E.İ', 'Eİ']];
 const CASES = [
   { t: 'Olduğu gibi', max: { wrong: 0, silent: 0, guess: 8, me: 0 } },
   { t: 'Günlük toplamlar okunmuş', cnt: 1, max: { wrong: 0, silent: 0, guess: 8, me: 0 } },
   { t: 'Satır toplamları fotoğrafta yok', cnt: 1, noTotals: true, max: { wrong: 2, silent: 2, guess: 22, me: 0 } },
   { t: 'Gün numaraları okunamamış', noDays: true, max: { wrong: 2, silent: 0, guess: 12, me: 0 } },
   ...[22, 33, 44].map((seed) => ({ t: `Bozulmuş okuma (${seed})`, cnt: 0.8, seed, max: { wrong: 12, silent: 2, guess: 40, me: 2 } })),
+  // çizelgede seyrek geçen kodlar (noktalı ve noktasız): fotoğrafta o hücrelere yazılır; "tek" yoksa hücre tek başına okunamamış demektir
+  // (toplamlar değiştirilmediği için vardiya yerine yazılan kodda bir gün işaretli olarak yanlış çıkabilir)
+  ...[true, false].map((tek) => ({ t: `Dİ, Öİ, Eİ, Bİ, MG${tek ? '' : ' (tek hücre okuması yok)'}`, cnt: 1, tek, ek: EK, max: { wrong: tek ? 1 : 2, silent: 0, guess: 20, me: 0 } })),
 ];
 
 (async () => {
@@ -37,11 +41,26 @@ const CASES = [
 
   for (const cs of CASES) {
     const { pg, errs, close } = await open();
-    const out = await pg.evaluate(async (D, img, cs, CNT) => {
+    const out = await pg.evaluate(async (D, img, cs, CNT, ORDER) => {
       let seed = cs.seed || 1; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
       const ALL = ['1', '2', '3', 'OFF', 'Yİ', 'BT', 'Mİ'];
       const codes = D.codes.map((v) => { if (!cs.seed) return v; const r = rnd(); return r < 0.25 ? null : r < 0.3 ? ALL[Math.floor(rnd() * ALL.length)] : v; });
       let words = D.words;
+      if (cs.ek) {
+        const im = new Image(); im.src = img; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+        // hücrelerin yeri: değiştirilmemiş fotoğrafın okunmasından
+        window.__vReplay = (ri, d) => D.codes[ri * 31 + d - 1]; window.__VD.V().name = D.ad;
+        await window.__VD._t.onOcr({ ok: true, words: D.words, img, w: D.w, h: D.h });
+        const yer = {}; window.__vdbg.forEach((c, i) => { yer[ORDER[Math.floor(i / 31)] + '/' + c.d] = window.__VD._t.C.cellBox(c.c.R.r.geo, c.d); });
+        words = words.map((w) => ({ ...w }));
+        for (const [r, d, t, c] of cs.ek) {
+          const q = yer[r + '/' + d], x = q.cx, y = q.cy, b = q.w, pz = g.getImageData(Math.round(x - b * 0.4), Math.round(y - 9), 1, 1).data;
+          g.fillStyle = `rgb(${pz[0]},${pz[1]},${pz[2]})`; g.fillRect(x - b * 0.44, y - 11, b * 0.88, 22); g.fillStyle = '#26262c'; g.font = '600 16px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y);
+          words = words.filter((w) => !(Math.abs(w.x + w.w / 2 - x) < b * 0.5 && Math.abs(w.y + w.h / 2 - y) < 13)); words.push({ t, x: x - 12, y: y - 8, w: 24, h: 16 });
+          codes[ORDER.indexOf(r) * 31 + d - 1] = cs.tek ? c : null;
+        }
+        img = cv.toDataURL('image/jpeg', 0.95); window.__img = img;
+      }
       if (cs.noTotals) words = words.filter((w) => w.x < 1628);
       if (cs.noDays) words = words.filter((w) => !(w.y < 160 && w.x > 420 && /^[^A-Za-zÇĞİÖŞÜçğıöşü]*\d+[^A-Za-z]*$/.test(w.t)));
       if (cs.seed) words = words.filter((w) => !(w.x > 440 && w.x < 1630 && w.y > 125 && w.y < 800) || rnd() >= 0.15);
@@ -50,13 +69,14 @@ const CASES = [
       window.__VD.V().name = D.ad;
       await window.__VD._t.onOcr({ ok: true, words, img, w: D.w, h: D.h });
       return { col: window.__vcol, cells: (window.__vdbg || []).map((c) => [c.d, c.c.R.r.cells[c.d] || null, !!(c.c.R.r.guess && c.c.R.r.guess[c.d])]) };
-    }, D, IMG, cs, CNT);
+    }, D, IMG, cs, CNT, ORDER);
     const r = { wrong: 0, silent: 0, guess: 0, me: 0 }, list = [];
     out.cells.forEach(([d, got, g], i) => {
-      const row = Math.floor(i / 31), v = D.dogru[ORDER[row]].split(' ')[d - 1], want = v === '-' ? null : v;
+      const row = Math.floor(i / 31), e = (cs.ek || []).find((x) => x[0] === ORDER[row] && x[1] === d), v = e ? e[3] : D.dogru[ORDER[row]].split(' ')[d - 1], want = v === '-' ? null : v;
       if (got !== want) { r.wrong++; if (!g) r.silent++; if (!row) r.me++; list.push(`satır ${ORDER[row] + 1} gün ${d}: ${want} yerine ${got}${g ? ' (işaretli)' : ''}`); } else if (g) r.guess++;
     });
     console.log(`${cs.t}: ${out.cells.length} hücre, yanlış ${r.wrong} (işaretsiz ${r.silent}), doğru ama turuncu ${r.guess}`);
+    if (process.env.AYRINTI && cs.ek) list.forEach((x) => console.log('    ' + x));
     if (out.cells.length !== D.dogru.length * 31) fail('satır sayısı değişti');
     for (const k of Object.keys(cs.max)) if (r[k] > cs.max[k]) { fail(`${k} ${r[k]} > ${cs.max[k]}`); list.slice(0, 15).forEach((x) => console.log('    ' + x)); }
     if (cs.cnt && !(out.col && out.col.ex === D.sayimdisi && out.col.use.length === 3)) fail('günlük toplamlar kullanılmadı: ' + JSON.stringify(out.col));

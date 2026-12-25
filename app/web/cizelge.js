@@ -45,9 +45,13 @@ function CIZELGE() {
     DR: { t: 'Doktor raporu', kind: 'none', c: 'sick' },
     'Üİ': { t: 'Ücretsiz izin', kind: 'none', c: 'unpaid' },
     'Öİ': { t: 'Ölüm izni', kind: 'izin', c: 'leave' },
-    'Mİ': { t: 'Mazeret izni', kind: 'izin', c: 'leave' },
+    'Dİ': { t: 'Doğum izni', kind: 'izin', c: 'leave' },
     'Eİ': { t: 'Evlilik izni', kind: 'izin', c: 'leave' },
     'Bİ': { t: 'Babalık izni', kind: 'izin', c: 'leave' },
+    MG: { t: 'Mazeretsiz gelmeme', kind: 'none', c: 'sick' },
+    // Çizelgede böyle bir kod yok; Yİ bazen böyle okunur (sonuçta Yİ'ye çevrilip kontrol için işaretlenir). Listelerde görünmez,
+    // eski sürümde elle girilmiş günler olduğu gibi sayılsın diye durur
+    'Mİ': { t: 'Mazeret izni', kind: 'izin', c: 'leave', gizli: true },
   };
   // OCR'ın okuduğu ham metni koda çevirir; tanınmazsa ham metni döndürür (kullanıcıya sorulur)
   function normCode(raw) {
@@ -74,8 +78,10 @@ function CIZELGE() {
     else if (/^U[I1LJ]{1,2}$/.test(s) || s === 'UIZ') code = 'Üİ';
     else if (/^[O0Q][I1LJ]{1,2}$/.test(s)) code = 'Öİ';
     else if (/^M[I1L]$/.test(s)) code = 'Mİ';
-    else if (/^E[I1L]$/.test(s)) code = 'Eİ';
-    else if (/^B[I1L]$/.test(s)) code = 'Bİ';
+    else if (/^D[I1LJ]{1,2}$/.test(s)) code = 'Dİ';
+    else if (/^E[I1LJ]{1,2}$/.test(s)) code = 'Eİ';
+    else if (/^B[I1LJ]{1,2}$/.test(s)) code = 'Bİ';
+    else if (/^M[G6C]$/.test(s)) code = 'MG';
     else code = r.slice(0, 6);
     return { code, fm, known: !!CODES[code] };
   }
