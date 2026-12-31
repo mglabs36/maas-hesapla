@@ -88,6 +88,24 @@ function WEBAPP(core, BOOT, ROLES) {
     saveSettings();
     return { ...from, undo };
   }
+  // Ayarlar'daki ücretler yıl yıl gösterilir: { y, from, r: o yılın son ücreti, once: aynı yıl içinde ondan önceki ücret }
+  function ucretYillari() {
+    const H = st.rateHist && st.rateHist.length ? st.rateHist : [{ from: '0000-00', ...ratesNow() }], cy = today().y, T = H.filter((h) => h.from > '0000-00');
+    const ys = [cy, ...T.map((h) => +h.from.slice(0, 4))]; if (T.length && T[0] !== H[0] && T[0].from.endsWith('-01')) ys.push(+T[0].from.slice(0, 4) - 1);
+    const L = []; for (let y = Math.max(Math.min(...ys), cy - 3); y <= Math.max(...ys); y++) {
+      const i = H.reduce((a, h, j) => (h.from <= ymK(y, 12) ? j : a), -1); if (i < 0) continue;
+      L.push({ y, from: H[i].from, r: H[i], once: H[i].from > ymK(y, 1) ? H[i - 1] : null });
+    }
+    return L;
+  }
+  const ucretSec = () => { const L = ucretYillari(); return L.find((x) => x.y === ui.ucretY) || L[L.length - 1]; };
+  function ucretKart() {
+    const L = ucretYillari(), s = ucretSec(), cy = today().y, r = s.r;
+    return secH(`${s.y} ücretleri`, `<em>${s.from > nowK() ? `${ymT(s.from)} ve sonrası` : s.y < cy ? 'önceki yıl' : 'şu an geçerli'}</em>`)
+      + (L.length > 1 ? `<div class="seg2 uy">${L.map((x) => `<button class="tap${x === s || x.y === s.y ? ' on' : ''}" onclick="A.ucretYil(${x.y})">${x.y}</button>`).join('')}</div>` : '')
+      + `<div class="grid3">${[['wallet', 'blue', 'Net maaş', tl0(r.net) + ' ₺', 'net'], ['schedule', 'purple', 'Fazla mesai', tl(r.fmRate) + ' ₺/sa', 'fmRate'], ['star', 'gold', 'Bayram', tl(r.bayramRate) + ' ₺/sa', 'bayramRate']].map(([i, c, l, v, k]) => `<button class="mini tap" onclick="A.editS('${k}',${s.y})">${tile(i, c)}<span>${l}</span><b>${esc(v)}</b></button>`).join('')}</div>`
+      + (s.once ? `<p class="foot">${ymT(s.from)} ve sonrası. Öncesinde net ${tl(s.once.net)} ₺, fazla mesai ${tl(s.once.fmRate)} ₺, bayram ${tl(s.once.bayramRate)} ₺.</p>` : '');
+  }
   let reRate = null; // Geçmiş'teki o aydan sonraki kayıtları yeni ücretle hesaplar
 
   const today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; };
@@ -1051,8 +1069,7 @@ function WEBAPP(core, BOOT, ROLES) {
     const themeName = (THEMES.find((x) => x.v === (st.theme || 'system')) || THEMES[0]).t;
     return topBar('Ayarlar', { })
       + `<section class="profile"><button class="pf-main tap" onclick="A.editName()"><span class="avatar">${esc(initials(pr.name))}</span><div class="row-t"><b>${esc(pr.name || 'Adını ekle')}</b></div>${ic('edit')}</button><button class="pf-role tap" onclick="A.pickRole()">${ic('shield')}<span>${esc(pr.role || 'Görevini seç')}</span>${ic('expand')}</button></section>`
-      + `<div class="grid3">${[['wallet', 'blue', 'Net maaş', tl0(st.net) + ' ₺', "A.editS('net')"], ['schedule', 'purple', 'Fazla mesai', tl(st.fmRate) + ' ₺/sa', "A.editS('fmRate')"], ['star', 'gold', 'Bayram', tl(st.bayramRate) + ' ₺/sa', "A.editS('bayramRate')"]].map(([i, c, l, v, a]) => `<button class="mini tap" onclick="${a}">${tile(i, c)}<span>${l}</span><b>${esc(v)}</b></button>`).join('')}</div>`
-      + ((st.rateHist || []).filter((h) => h.from > nowK()).map((h) => `<p class="foot">${ymT(h.from)} ve sonrası net ${tl(h.net)} ₺</p>`).join(''))
+      + ucretKart()
       + (VD ? secH('Vardiya') + card(row({ icon: 'schedule', color: 'blue', title: 'Bildirim ve alarm', sub: VD.notifSub(), act: "A.push('v_notif')" }), ...VD.setRows()) : '')
       + secH('Maaş') + card(
         row({ icon: 'trend', color: 'green', title: 'Zam uygula', act: 'A.raise()' }),
@@ -1760,14 +1777,18 @@ function WEBAPP(core, BOOT, ROLES) {
       snack(icraOf(st) ? `İcra kesintisi: ${icraLabel(st.icra)}` : 'İcra kesintisi kapatıldı', null, null, icraOf(st) ? 'gavel' : 'check');
     },
     // ----- Ayarlar -----
-    async editS(k) {
-      const s = SPEC[k];
-      const v = await numberS({ icon: s[4], color: s[6], title: s[0], value: s[5] ? tl(st[k]) : num(st[k]), unit: s[5] ? (k === 'net' ? 'TL' : 'TL/sa') : 'saat', min: s[2], max: s[3], label: s[5] ? 'Tutar' : 'Saat' });
+    ucretYil(y) { ui.ucretY = y; haptic(); rerenderKeep(); },
+    // y: Ayarlar'da seçili yıl; o yılın ücreti açılır ve o dönem hazır seçilir
+    async editS(k, y) {
+      const s = SPEC[k], D = y && RK.includes(k) ? ucretYillari().find((x) => x.y === y) : null;
+      if (D && y < today().y) { A.push('rates'); return; } // biten yılın ücreti buradan değişmez
+      const eski = D ? D.r[k] : st[k];
+      const v = await numberS({ icon: s[4], color: s[6], title: s[0], value: s[5] ? tl(eski) : num(eski), unit: s[5] ? (k === 'net' ? 'TL' : 'TL/sa') : 'saat', min: s[2], max: s[3], label: s[5] ? 'Tutar' : 'Saat' });
       if (v == null) return;
       if (RK.includes(k)) {
-        if (v === st[k] && !(st.rateHist || []).some((h) => h.from > nowK())) return;
-        const ym = await A.askFrom(true); if (ym === undefined) return;
-        const before = setRate(k, v, ym);
+        if (v === eski && (D || !(st.rateHist || []).some((h) => h.from > nowK()))) return;
+        const ym = await A.askFrom(true, D); if (ym === undefined) { snack('Ücret değişmedi', null, null, 'info'); return; }
+        const before = setRate(k, v, ym); ui.ucretY = +(ym || nowK()).slice(0, 4);
         rerenderKeep();
         snack(`${RNAME[k]}: ${tl(v)} TL${ym && ym > nowK() ? ` · ${ymT(ym)} ve sonrası` : ''}`, 'Geri al', () => A.undoRates(before), 'check');
         return;
@@ -1775,14 +1796,16 @@ function WEBAPP(core, BOOT, ROLES) {
       st[k] = v; saveSettings(); rerenderKeep(); snack('Kaydedildi');
     },
     // Yeni ücret hangi aydan geçerli? Henüz hiç hesap yoksa sorulmaz (ilk kurulum).
-    async askFrom(fix) {
+    async askFrom(fix, D) {
       if (!db.history.length && !Object.keys(db.drafts).length) return null;
       const n = today(), h = (st.rateHist || []).map((x) => x.from), ocak = n.m === 12 ? ymK(n.y + 1, 1) : ymK(n.y, 1), bu = ymK(n.y, n.m);
       // ileri bir ay için ücret girilmişse o ay, ücretler art arda elle giriliyorsa az önce seçilen ay hazır gelir
       const ileri = h.filter((k) => k > bu).pop(), son = fix && (st.rateLog || [])[0], az = son && son.ym && Date.now() - new Date(son.at) < 36e5 ? son.ym : null;
-      const def = az || ileri || (h.includes(ocak) || (n.m > 2 && n.m < 12) ? bu : ocak);
+      // Ayarlar'da bir yıl seçiliyken: ileri dönemse onun ayı, bu yılsa (ve sonrası ayrıca girilmişse) bu ay hazır gelir
+      const sec = D && D.from > bu ? D.from : D && ileri ? (az && +az.slice(0, 4) === D.y ? az : bu) : null;
+      const def = sec || az || ileri || (h.includes(ocak) || (n.m > 2 && n.m < 12) ? bu : ocak);
       const L = [...new Set([def, ocak, bu])];
-      const v = await pickS({ title: 'Hangi aydan itibaren geçerli?', value: def, options: [...L.map((k) => ({ v: k, t: `${ymT(k)} ve sonrası` })), { v: 'sec', t: 'Başka bir ay seç' }, ...(fix ? [{ v: 'fix', t: 'Yanlış yazmıştım, önceki ayları da düzelt' }] : [])] });
+      const v = await pickS({ title: 'Hangi aydan itibaren geçerli?', value: def, options: [...L.map((k) => ({ v: k, t: `${ymT(k)} ve sonrası` })), { v: 'sec', t: 'Başka bir ay seç' }, ...(fix && !(D && D.from > bu) ? [{ v: 'fix', t: 'Yanlış yazmıştım, önceki ayları da düzelt' }] : [])] });
       if (v === undefined) return undefined;
       if (v === 'fix') return null;
       if (v !== 'sec') return v;
@@ -1837,9 +1860,9 @@ function WEBAPP(core, BOOT, ROLES) {
         } });
       if (t == null || factor == null) return;
       const pctTxt = t.includes('%') ? t.replace(/\s/g, '') : `yeni net ${t}`;
-      const ym = await A.askFrom(false); if (ym === undefined) return;
+      const ym = await A.askFrom(false); if (ym === undefined) { snack('Ay seçilmediği için zam uygulanmadı', null, null, 'info'); return; }
       const was = ratesNow(), to = { net: r2(st.net * factor), fmRate: r2(st.fmRate * factor), bayramRate: r2(st.bayramRate * factor) };
-      const before = setRates(to, `Zam uygulandı (${pctTxt})`, ym);
+      const before = setRates(to, `Zam uygulandı (${pctTxt})`, ym); ui.ucretY = +(ym || nowK()).slice(0, 4);
       rerenderKeep();
       const r = await sheet({ icon: 'check', color: 'green', title: 'Zam uygulandı',
         text: `Net maaş: ${tl(was.net)} → ${tl(to.net)} TL\nFazla mesai: ${tl(was.fmRate)} → ${tl(to.fmRate)} TL/sa\nBayram: ${tl(was.bayramRate)} → ${tl(to.bayramRate)} TL/sa${ym ? `\n\n${ymT(ym)} ve sonrası için geçerli. Önceki aylar eski maaşla kalır.` : ''}`,
